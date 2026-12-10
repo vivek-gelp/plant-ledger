@@ -83,3 +83,14 @@ def test_rest_upsert_sends_service_key_and_conflict_keys(published):
     assert ("/rest/v1/ledger_daily?on_conflict=plant_id,date", "k", "resolution=merge-duplicates,return=minimal",
             len(published["ledger_daily"])) in seen
     assert counts["ledger_daily"] == len(published["ledger_daily"])
+
+
+def test_web_fixture_load_script_loads(pg_factory):
+    """apps/web/fixtures/sample-load.sql is what the preview database was loaded with."""
+    run = pg_factory()
+    for f in SCHEMA:
+        run(f.read_text().replace("geography(point, 4326)", "text"))
+    run((ROOT / "apps/web/fixtures/sample-load.sql").read_text())
+    fx = json.loads((ROOT / "apps/web/fixtures/sample.json").read_text())
+    assert int(run("select count(*) from ledger_daily").stdout) == len(fx["ledger_daily"])
+    assert run("select is_demo from customers").stdout.strip() == "t"

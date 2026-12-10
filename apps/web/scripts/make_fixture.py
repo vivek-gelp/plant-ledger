@@ -25,5 +25,15 @@ with tempfile.TemporaryDirectory() as t:
     plant_daily.run(up, out, AS_OF)
     rows = publish_ledger.rows(up, out, DEMO_CUSTOMER, demo=True, customer_name="Sample customer (synthetic)")
     (ROOT / "apps/web/fixtures/sample.json").write_text(json.dumps(rows, indent=0, default=str))
-    (ROOT / "apps/web/fixtures/sample-load.sql").write_text(publish_ledger.to_sql(rows))
+    # compact load script for the SQL editor (fresh database): one json_populate_recordset per table
+    keep = ("as_of", "rows", "audit", "totals_inr")
+    rows["runs"] = [{**r, "log": {k: v for k, v in r["log"].items() if k in keep}} for r in rows["runs"]]
+    sql = []
+    for t, rs in rows.items():
+        cols = ",".join(rs[0])
+        data = json.dumps([{k: (round(v, 2) if isinstance(v, float) else v) for k, v in r.items()} for r in rs],
+                          separators=(",", ":"), default=str)
+        sql.append(f"insert into {t} ({cols}) select {cols} from json_populate_recordset(null::{t}, $j${data}$j$::json) "
+                   "on conflict do nothing;")
+    (ROOT / "apps/web/fixtures/sample-load.sql").write_text("\n".join(sql) + "\n")
 print("wrote apps/web/fixtures/sample.json and sample-load.sql")
