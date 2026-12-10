@@ -4,10 +4,10 @@ import re
 import threading
 from pathlib import Path
 
+import publish_ledger
 import pytest
 
 import plant_daily
-import publish_ledger
 
 ROOT = Path(__file__).resolve().parents[3]
 SCHEMA = [ROOT / "data/schema/001_plant_ledger.sql", ROOT / "data/schema/002_demo_read.sql"]
