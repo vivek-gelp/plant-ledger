@@ -19,6 +19,7 @@ features/plant-ledger.
 
 ## How it fails
 - 'cannot tell' rows: rain or a plant-wide change on the wash day; expected.
+- The plan counts only the dust already on the panels as saved, until the next useful rain; with no rain forecast it washes once dust reaches the economic level sqrt(2 x cost x rate / daily value). A wrong cost per wash or a noisy soiling rate moves that level; check both first.
 - Plan says wash everything: check cost_per_wash_inr in plant.json.
 
 ## Data freshness

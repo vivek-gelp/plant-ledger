@@ -7,8 +7,10 @@ in the last 30 days), so no soiling sensor is needed.
   index by about the soiling it carried. A wash that recovers under half of that (and under
   0.5 percentage points) is 'not verified'.
 - wash_plan(ledger, plant, rain_forecast, horizon_days=7): per inverter block, the rupees lost
-  per day to dust; wash where the loss until the next useful rain (>5 mm) beats the cost of a
-  wash, best first, at most max_washes_per_day a day. Same contract, better dates.
+  per day to dust. If useful rain (>5 mm) is forecast, wash where today's dust times the days
+  until that rain beats the cost of a wash. If not, wash once dust reaches the economic level
+  sqrt(2 x cost x rate / daily value). Only dust already there counts as saved: new dust comes
+  either way. Best first, at most max_washes_per_day a day. Same contract, better dates.
 """
 from __future__ import annotations
 
@@ -79,17 +81,28 @@ def wash_plan(ledger, plant: dict, rain_forecast: pd.DataFrame | None, horizon_d
         rf = rain_forecast.assign(date=pd.to_datetime(rain_forecast["date"])).set_index("date")["rain_mm"]
         rain = rf.reindex(dates).fillna(0)
     rain_days = [i for i, r in enumerate(rain) if r >= USEFUL_RAIN_MM]
-    days_to_rain = rain_days[0] if rain_days else horizon_days
+    days_to_rain = rain_days[0] if rain_days else None
     rows = []
     for inv in soil_now.index:
-        s0, r = float(soil_now[inv]), float(rate[inv])
-        # loss avoided by washing today vs waiting for rain (rain resets most dust)
-        avoided = sum((s0 + r * k) * exp_day[inv] * tariff for k in range(days_to_rain))
+        s0, r, e = float(soil_now[inv]), float(rate[inv]), float(exp_day[inv])
+        value_day = e * tariff  # rupees a clean block earns per day
+        # Washing today removes the dust already there (s0) until something resets it anyway.
+        # Dust that settles after the wash arrives whether or not we wash, so it is not a saving.
+        level = float(np.sqrt(2 * cost * r / value_day)) if r > 0 and value_day > 0 else np.inf
+        if days_to_rain is not None:
+            hold = days_to_rain            # rain cleans the panels on that day
+            wash = s0 * value_day * hold > cost
+        else:
+            # No useful rain in the forecast: the classic linear-soiling rule. The cheapest cycle
+            # washes every sqrt(2 * cost / (rate * value)) days, i.e. once dust reaches `level`.
+            hold = level / r if r > 0 else 0.0
+            wash = s0 >= level
         rows.append({"inverter_id": inv, "soiling_pct": round(100 * s0, 2), "rate_pct_per_day": round(100 * r, 3),
-                     "loss_inr_per_day": round(s0 * exp_day[inv] * tariff, 0),
-                     "days_to_useful_rain": days_to_rain, "net_benefit_inr": round(avoided - cost, 0)})
+                     "loss_inr_per_day": round(s0 * value_day, 0), "days_to_useful_rain": days_to_rain,
+                     "wash_level_pct": round(100 * level, 4) if np.isfinite(level) else None,
+                     "net_benefit_inr": round(s0 * value_day * hold - cost, 0), "wash": wash})
     plan = pd.DataFrame(rows).sort_values("net_benefit_inr", ascending=False)
-    plan["action"] = np.where(plan["net_benefit_inr"] > 0, "wash", "wait for rain" if rain_days else "wait")
+    plan["action"] = np.where(plan.pop("wash"), "wash", "wait for rain" if rain_days else "wait")
     washes = plan.index[plan["action"] == "wash"]
     plan["wash_on"] = None
     for n, i in enumerate(washes):
