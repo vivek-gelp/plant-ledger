@@ -13,4 +13,4 @@ forecast_plant(plant_id, lat, lon, capacity_ac_kw, capacity_dc_kwp, tilt, azimut
 - The forecasting product turns irradiance into power with this repo's `shared/pv-model` (pure function: weather arrays in, AC kW out), installed by git URL pinned to a commit.
 - Used for the shadow schedule: compared with the QCA's schedule and priced with `shared/india-dsm-rules`. Never submitted to the grid in version 1.
 
-Status: agreed with the forecasting thread on 10 Dec 2026.
+Status: proposal. Discussed with the forecasting thread on 10 Dec 2026, but the forecasting product has no repository or first version yet; treat this as a proposal until its spike passes (pre-merge review).

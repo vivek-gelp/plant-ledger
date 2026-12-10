@@ -4,7 +4,7 @@ One call, `load(folder)`, returns a PlantData with every frame indexed by 15-min
 start in IST. Validation runs on ingest and raises IngestError listing every problem,
 so a bad upload stops the run instead of producing a wrong ledger.
 
-File formats are in shared/contracts/plant-data.md. Inverter API adapters (Huawei,
+File formats are in docs/contracts/plant-data.md. Inverter API adapters (Huawei,
 Sungrow) will be their own source folders that write these same files.
 """
 from __future__ import annotations
