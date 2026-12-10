@@ -10,7 +10,9 @@ Method, in one paragraph: expected power comes from on-site POA irradiance and t
 (shared/pv-model). Each SCB is compared with the median of its inverter's SCBs, so weather and
 soiling cancel and what is left is a fault. Each inverter's performance index (after adding
 back fault losses) is compared with its own best level in the last 30 days, so the drop is
-soiling. Curtailment loss is only counted inside logged instruction windows. What is not
+soiling. Curtailment loss is only counted inside logged instruction windows. A reading missing
+while the sun is up is a data gap, not an outage: it is counted in data_gap_blocks and left out
+of every cause, and the plant's total loss for that block comes from the meter. What is not
 explained by these stays visible as 'unexplained'. DSM penalty is split by re-running the
 charge with the losses added back, in a fixed order: forecast error, then curtailment, then
 plant losses.
@@ -34,6 +36,7 @@ GOOD_POA = 300.0        # W/m2: blocks used to judge health
 FAULT_THRESHOLD = 0.97  # SCB daily output below 97% of its peers counts as a fault
 OUTAGE_FRACTION = 0.05  # inverter below 5% of expected while sun is up = outage
 PI_REF_DAYS = 30
+GAP_MIN_FRACTION = 0.02  # a missing reading counts as a data gap once expected output is above 2% of rating
 
 
 @dataclass
@@ -64,37 +67,48 @@ def build(data) -> Ledger:
 
     inv_meta = {i["inverter_id"]: i for i in plant["inverters"]}
     inv_ids = list(inv_meta)
-    inv_kw = data.inverter_kw.reindex(idx)[inv_ids].fillna(0).to_numpy()
+    inv_raw = data.inverter_kw.reindex(idx)[inv_ids]
     dc = np.array([inv_meta[i]["dc_kwp"] for i in inv_ids])
     ac = np.array([inv_meta[i]["ac_kw"] for i in inv_ids])
     exp_inv = pv_model.expected_ac_kw(poa[:, None], temp[:, None], dc[None, :], ac[None, :])
+    # A missing reading while the sun is up is a data gap, never zero output: it is
+    # reported and left out of every cause. Night and twilight rows are often absent and mean ~zero.
+    missing = inv_raw.isna().to_numpy() & (exp_inv > GAP_MIN_FRACTION * ac)
+    gap_blk = missing.any(axis=1)
+    inv_kw = inv_raw.fillna(0).to_numpy()
     curtailed = _curtailed_mask(idx, data.curtailment_log)
     good = (poa > GOOD_POA) & ~curtailed
 
     actual_inv_mwh = inv_kw.sum(axis=1) * 0.25 / 1000
     meter = data.meter["actual_mwh"].to_numpy()
-    meter_factor = float(meter[actual_inv_mwh > 0].sum() / actual_inv_mwh[actual_inv_mwh > 0].sum())
+    full = (actual_inv_mwh > 0) & ~gap_blk
+    meter_factor = float(meter[full].sum() / actual_inv_mwh[full].sum())
 
-    outage = (exp_inv > 0.2 * ac) & (inv_kw < OUTAGE_FRACTION * exp_inv)
+    outage = (exp_inv > 0.2 * ac) & (inv_kw < OUTAGE_FRACTION * exp_inv) & ~missing
 
     # ---- SCB faults (relative to peers on the same inverter)
     fault_kw = np.zeros_like(inv_kw)
     scb_daily = None
     if data.scb_kw is not None:
-        scb = data.scb_kw.reindex(idx).fillna(0)
+        scb_raw = data.scb_kw.reindex(idx)
+        scb = scb_raw.fillna(0)
         rows = []
         for k, inv in enumerate(inv_ids):
             ids = [s["scb_id"] for s in inv_meta[inv]["scbs"]]
             sdc = np.array([s["dc_kwp"] for s in inv_meta[inv]["scbs"]])
             p = scb[ids].to_numpy() / sdc[None, :]          # kW per kWp
-            peer = np.median(p, axis=1, keepdims=True)
-            ok = good & ~outage[:, k]
-            num = pd.DataFrame(p * ok[:, None], index=idx).groupby(day).sum()
-            den = pd.DataFrame(np.repeat(peer * ok[:, None], len(ids), 1), index=idx).groupby(day).sum()
+            s_miss = scb_raw[ids].isna().to_numpy() & (exp_inv[:, [k]] > GAP_MIN_FRACTION * ac[k])
+            p_known = np.where(s_miss, np.nan, p)
+            with np.errstate(all="ignore"):
+                peer = np.nan_to_num(np.nanmedian(np.where(s_miss.all(axis=1, keepdims=True), 0, p_known), axis=1, keepdims=True))
+            ok = (good & ~outage[:, k] & ~missing[:, k])[:, None] & ~s_miss
+            num = pd.DataFrame(p * ok, index=idx).groupby(day).sum()
+            den = pd.DataFrame(peer * ok, index=idx).groupby(day).sum()
             rel = (num / den.replace(0, np.nan)).to_numpy()
             rel_df = pd.DataFrame(rel, index=num.index, columns=ids)
             faulty_day = rel_df < FAULT_THRESHOLD
-            faulty_blk = faulty_day.reindex(day).to_numpy() & ~curtailed[:, None] & ~outage[:, [k]]
+            faulty_blk = (faulty_day.reindex(day).to_numpy() & ~curtailed[:, None] & ~outage[:, [k]]
+                          & ~missing[:, [k]] & ~s_miss)
             gap_kw_dc = np.clip(peer - p, 0, None) * sdc[None, :] * faulty_blk
             fault_kw[:, k] = gap_kw_dc.sum(axis=1) * (1 - pv_model.SYSTEM_LOSSES)
             lost = pd.DataFrame(gap_kw_dc * (1 - pv_model.SYSTEM_LOSSES) * 0.25 / 1000, index=idx, columns=ids).groupby(day).sum()
@@ -105,7 +119,7 @@ def build(data) -> Ledger:
 
     # ---- inverter performance index and soiling
     healthy_kw = inv_kw + fault_kw
-    ok = good[:, None] & ~outage
+    ok = good[:, None] & ~outage & ~missing
     num = pd.DataFrame(healthy_kw * ok, index=idx, columns=inv_ids).groupby(day).sum()
     den = pd.DataFrame(exp_inv * ok, index=idx, columns=inv_ids).groupby(day).sum()
     pi = num / den.replace(0, np.nan)
@@ -118,8 +132,9 @@ def build(data) -> Ledger:
 
     potential_kw = exp_inv * np.nan_to_num(pi_ref_b, nan=np.nanmedian(pi_ref.to_numpy()))
     outage_kw = np.where(outage, potential_kw * (1 - soil_b), 0)
-    soiling_kw = np.where(~outage & ~curtailed[:, None], potential_kw * soil_b, 0)
-    curtail_kw = np.where(curtailed[:, None] & ~outage, np.clip(potential_kw * (1 - soil_b) - fault_kw - inv_kw, 0, None), 0)
+    soiling_kw = np.where(~outage & ~missing & ~curtailed[:, None], potential_kw * soil_b, 0)
+    curtail_kw = np.where(curtailed[:, None] & ~outage & ~missing,
+                          np.clip(potential_kw * (1 - soil_b) - fault_kw - inv_kw, 0, None), 0)
     total_kw = np.clip(potential_kw - inv_kw, 0, None)
 
     to_mwh = 0.25 / 1000 * meter_factor
@@ -135,6 +150,11 @@ def build(data) -> Ledger:
     b["loss_outage_mwh"] = outage_kw.sum(axis=1) * to_mwh
     b["loss_curtailment_mwh"] = curtail_kw.sum(axis=1) * to_mwh
     b["loss_total_mwh"] = total_kw.sum(axis=1) * to_mwh
+    # in a gap block the inverter split is unknown: take the plant total from the meter,
+    # and whatever the known inverters do not explain stays 'unexplained'
+    b.loc[gap_blk, "loss_total_mwh"] = np.clip(b["expected_mwh"] - b["actual_mwh"], 0, None)[gap_blk]
+    b["data_gap_blocks"] = gap_blk.astype(int)
+    b["data_gap_inverter_blocks"] = missing.sum(axis=1)
     b["loss_unexplained_mwh"] = b["loss_total_mwh"] - b[["loss_fault_mwh", "loss_soiling_mwh", "loss_outage_mwh", "loss_curtailment_mwh"]].sum(axis=1)
 
     # ---- DSM penalty split by cause (sequential counterfactuals)
