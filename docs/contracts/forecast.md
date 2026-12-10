@@ -33,6 +33,9 @@ Rules the client checks, and stops on if broken (`data/sources/forecast-api`):
 Used for the shadow schedule: compared with the QCA's schedule and priced with
 `shared/india-dsm-rules`. Never submitted to the grid in version 1.
 
-Status: proposal, matching Vivek's 10 Dec 2026 decision (APIs, not shared code). The forecasting
-product has no repository or first version yet; this stays a proposal until its spike passes.
+Status: agreed with the forecasting thread on 10 Dec 2026, as written here (Vivek's decision: APIs,
+not shared code). Mirror: `shared/contracts/plant-forecast-v1.md` in vivek-gelp/open-re-forecast.
+The API ships in the forecasting product's milestone M8; until then Plant Ledger uses the stub
+below and nothing calls `fetch` in the daily job. The forecasting product writes its own
+irradiance-to-power conversion.
 A sample response for tests is `data/sources/forecast-api/sample_response.json`.
