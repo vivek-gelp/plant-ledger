@@ -3,7 +3,8 @@
 Writes files in the plant-upload format (docs/contracts/plant-data.md) with known,
 injected problems, so every feature can be tested against the truth:
 soiling per inverter, washes (two logged but not done), six faulty SCBs, one inverter
-trip, six curtailment instructions (four with normal grid frequency), QCA schedule
+trip, six curtailment instructions (four with normal grid frequency, one of them stating a
+transmission constraint), QCA schedule
 error, and one week where the official DSM account is wrong.
 
 Run: python sample_plant.py OUT_DIR [--start 2026-03-15 --end 2026-06-30 --seed 7]
@@ -110,7 +111,8 @@ def generate(out: Path, start="2026-03-15", end="2026-06-30", seed=7) -> dict:
         inv_kw[m] *= scale
         if n in (1, 4):
             freq[m] = 50.08 + rng.normal(0, 0.01, m.sum())  # high-frequency: grid security
-        curtail.append({"start": s_ts.isoformat(), "end": e_ts.isoformat(), "instructed_mw": cap_mw, "issued_by": "SLDC", "reason": "not stated"})
+        curtail.append({"start": s_ts.isoformat(), "end": e_ts.isoformat(), "instructed_mw": cap_mw, "issued_by": "SLDC" if n != 3 else "RLDC",
+                        "reason": "transmission constraint" if n == 2 else "not stated"})
     # SCB readings follow their inverter's actual output (curtailment acts at the inverter)
     ratio = np.divide(inv_kw, scb_kw.sum(axis=2) * (1 - pv_model.SYSTEM_LOSSES) / 0.985, out=np.ones_like(inv_kw), where=scb_kw.sum(axis=2) > 1)
     scb_kw = scb_kw * np.minimum(ratio, 1.0)[:, :, None]
@@ -165,6 +167,8 @@ def generate(out: Path, start="2026-03-15", end="2026-06-30", seed=7) -> dict:
     truth = {"faults": faults, "trip": {"inverter_id": f"INV{trip_inv+1:02d}", "from": days[trip_day].date().isoformat(), "days": 2},
              "skipped_washes": [{"inverter_id": f"INV{i+1:02d}", "date": days[d].date().isoformat()} for i, d in skipped],
              "curtailment_grid_security_events": [curtail[1]["start"], curtail[4]["start"]],
+             # frequency stays in band, but the instruction states a grid-security reason
+             "curtailment_stated_reason_events": [curtail[2]["start"]],
              "dust_storms": [days[d].date().isoformat() for d in np.where(dust_storm)[0]],
              "soiling_rate_per_day": dict(zip(inv_cols, rate.round(4)))}
     blocks = pd.DataFrame({"actual_mwh": meter_mwh, "schedule_mwh": schedule_mwh, "avc_mw": avc_mw}, index=idx)

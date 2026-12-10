@@ -16,7 +16,7 @@
 Live SCADA, inverter APIs, submitting schedules, equipment control, state DSM regimes other than the pilot's, wind, invoice/LPS checks (next), phone thermal app (next), 3D twin (next), drones, multi-plant portfolios, automatic filing.
 
 ## Success measure (counted on the pilot plant's real data)
-Any two of: money found ≥ 0.5% of annual revenue (DSM overcharges + claimable curtailment + unverified washes + fault losses fixed); weekly DSM recomputation within 1% of the official account for ≥ 90% of weeks; O&M confirms ≥ 5 faults we flagged first; cleaning back-test ≥ Rs 5 lakh per 100 MW per year.
+Any two of: money found ≥ 0.5% of annual revenue (DSM overcharges + curtailment that counsel confirms is compensable + unverified washes + fault losses fixed); weekly DSM recomputation within 1% of the official account for ≥ 90% of weeks; O&M confirms ≥ 5 faults we flagged first; cleaning back-test ≥ Rs 5 lakh per 100 MW per year.
 
 ## Stop condition
 Under 0.2% of revenue found on two plants, or DSM recomputation cannot be matched to the official account after rule fixes.

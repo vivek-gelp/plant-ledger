@@ -152,7 +152,7 @@ def render(ctx: dict) -> str:
 <div class="tiles">
 <div class="tile"><span>Energy lost yesterday</span><b>{y['loss_total_mwh']:.1f} MWh</b><span>{inr(y['loss_total_inr'])} at the PPA rate</span></div>
 <div class="tile"><span>DSM penalty yesterday</span><b>{inr(y['dsm_penalty_inr'])}</b><span>rule {html.escape(str(y['dsm_rule']))}</span></div>
-<div class="tile"><span>Claimable curtailment, period</span><b>{inr(a['curtailment_claimable_inr'])}</b><span>{a['curtailment_events']} instructions checked</span></div>
+<div class="tile"><span>Curtailment worth reviewing, period</span><b>{inr(a['curtailment_review_inr'])}</b><span>{a['curtailment_events']} instructions checked</span></div>
 <div class="tile"><span>DSM account weeks to query</span><b>{a['dsm_weeks_flagged']} of {a['dsm_weeks_checked']}</b><span>{inr(a['dsm_overcharged_inr'])} overcharged</span></div>
 </div>
 
@@ -178,8 +178,8 @@ def render(ctx: dict) -> str:
 {_table(bad_washes, {"date": "Date", "inverter_id": "Block", "soiling_before_pct": "Dust before %", "recovery_pct": "Recovery seen %", "note": "What to do"}, "Every logged wash this period shows its recovery.")}
 
 <h2>Curtailment claims</h2>
-{_table(claims, {"start": "Start", "instructed_mw": "Cap MW", "lost_mwh": "Lost MWh", "freq_max_hz": "Max Hz", "claimable_inr": "Claimable", "verdict": "Verdict"}, "No curtailment instructions logged.")}
-<p class="note">Basis: Must-Run Rules 2021; APTEL Tanot Wind (11 Sep 2025). Frequency band 49.90 to 50.05 Hz; voltage not yet checked. Not legal advice: a lawyer reviews before filing.</p>
+{_table(claims, {"start": "Start", "instructed_mw": "Cap MW", "lost_mwh": "Lost MWh", "freq_max_hz": "Max Hz", "issued_by": "Issued by", "reason": "Stated reason", "review_value_inr": "At stake", "verdict": "Verdict"}, "No curtailment instructions logged.")}
+<p class="note">Worth reviewing means frequency stayed in the 49.90 to 50.05 Hz band and the instruction stated no grid-security reason. That alone does not show the curtailment was commercial: line loading and voltage are not checked. Law to review: Must-Run Rules 2021, rule 3; <a href="https://aptel.gov.in/sites/default/files/2025-09/Judgement%20in%20Appeal%20No.%20108%20of%202018.pdf">APTEL Appeal No. 108 of 2018</a> (Tanot Wind, 11 Sep 2025), paras 181 and 187. Not legal advice: counsel reviews before anything is filed.</p>
 
 <h2>DSM account weeks to query</h2>
 {_table(recon_flagged, {"week_start": "Week of", "ours_inr": "Our recomputation", "official_inr": "Official account", "difference_inr": "Difference", "note": "What to do"}, "Official weekly accounts match our recomputation.")}

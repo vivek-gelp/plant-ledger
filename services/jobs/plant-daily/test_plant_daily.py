@@ -9,6 +9,7 @@ def test_job_runs_as_of_a_past_morning(sample_dir, tmp_path):
     for f in ["ledger_daily.csv", "repair_list.csv", "wash_plan.csv", "morning_ledger.html", "run.json"]:
         assert (tmp_path / f).exists()
     assert json.loads((tmp_path / "run.json").read_text())["as_of"] == "2026-05-26"
+    assert list((tmp_path / "claim-pack").glob("curtailment-*.csv"))
 
 
 def test_rerun_is_safe(sample_dir, tmp_path):
