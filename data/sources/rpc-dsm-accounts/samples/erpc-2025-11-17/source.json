@@ -1,0 +1,28 @@
+{
+ "publisher": "Eastern Regional Power Committee (ERPC)",
+ "title": "DSM, SRAS, TRAS and SCUC Accounts for the period from 17.11.2025 to 23.11.2025.",
+ "period_start": "2025-11-17",
+ "period_end": "2025-11-23",
+ "listing_url": "https://www.erpc.gov.in/dsm-rras-fras-and-sced-accts?search=17.11.2025",
+ "note": "ERPC download links carry an encrypted token that changes per page load; find the file again from listing_url by its title.",
+ "licence": "Public statutory account published by ERPC; not customer data.",
+ "revision": "ERPC letter ERPC/COMMERCIAL/DSM-26/2425 of 13.03.2026 revised this week for DVC, GRIDCO, NR and WR only; TALCHER SOLAR is unchanged (2.72902 / 0.59036 lakh). This file is the original issue of 02.12.2025.",
+ "files": {
+  "account.pdf": {
+   "url": "https://www.erpc.gov.in/commercials/multiple-document/download/eyJpdiI6InhZZVRnUmV1WUEwK01rbXNlL0FTMXc9PSIsInZhbHVlIjoiUUpKVXVhd2d5WGd0SXBBUURWd2NvUT09IiwibWFjIjoiNzcxMTViMTA2NGU1NTBmMjZkMWE2YTFhYzAzNjA0NjQ5NTQyNzJlNmVmMWMzMzc1NTlmY2RmZDA2NzViNGQwNiIsInRhZyI6IiJ9.pdf",
+   "fetched_at": "2026-12-10T15:45:56Z",
+   "server_last_modified": "2025-12-02T13:26:26Z",
+   "original_filename": "DSM-SRAS-TRAS-and-SCUC-Accounts-for-the-period-from-17.11.2025-to-23.11.2025..pdf",
+   "sha256": "4a4638ee6f84f6fc11334c19f2364907072ef984cf8d10df2e0bcd96df6c34ce",
+   "bytes": 3034484
+  },
+  "blockwise.xlsx": {
+   "url": "https://www.erpc.gov.in/commercials/upload-doc/download/eyJpdiI6Ik11OUI3TUNtTW5jS0JaWjV0YmNWZVE9PSIsInZhbHVlIjoieVIxNStMMi83RW8vMjJQSUdoZ2RFQT09IiwibWFjIjoiNzg4NzIzMjFkY2M4MTczMzRhZDVjNTM5MjkyNDJlZDAzMTEwMDA1MTkwNzVjYzAxNzgyYjc4ZTc0NmNmODZkZiIsInRhZyI6IiJ9/0",
+   "fetched_at": "2026-12-10T15:45:58Z",
+   "server_last_modified": "2025-12-02T13:26:12Z",
+   "original_filename": "DSM_Blockwise_Data_2025-11-17-2025-11-23.xlsx",
+   "sha256": "54e6b5e4e5add65ee7930792425b55176e980964a76a470b1ae62c5a36769bfe",
+   "bytes": 2978626
+  }
+ }
+}
