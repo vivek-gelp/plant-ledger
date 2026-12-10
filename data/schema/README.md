@@ -8,9 +8,11 @@ Outputs of services/jobs/plant-daily.
 
 ## Outputs
 `001_plant_ledger.sql`: plants, ledger_daily, repair_list, wash_plan, curtailment_claims, dsm_reconciliation, runs; customers and customer_members; all with row-level security, partitions included. `ledger_daily` has yearly partitions 2025 to 2030 plus a default partition.
+`002_demo_read.sql`: the demo customer (`is_demo`) is readable without login; brings an older `curtailment_claims` to the reviewed columns.
+`003_lock_customer_id.sql`: a trigger on every customer-owned table refuses any update that changes `customer_id`.
 
 ## How to run and test
-Apply with the Supabase CLI (`supabase db push`) in a Mumbai-region project. Not applied yet: milestone 4. The file is safe to run twice.
+Apply with the Supabase CLI (`supabase db push`) in a Mumbai-region project. Applied to the preview project (plant-ledger, Mumbai) in file order, each only after its pull request merges. Every file is safe to run twice.
 
 `pytest -q data/schema` starts a throwaway local Postgres, applies the file twice (with `auth.uid()` stubbed and geography as text), and checks that every table has RLS, that a 2027 or later write succeeds, and that a user sees only their own customer's rows. It skips if no Postgres server binaries are installed.
 

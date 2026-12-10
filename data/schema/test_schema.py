@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-SQL_FILES = [Path(__file__).with_name(n) for n in ("001_plant_ledger.sql", "002_demo_read.sql")]
+SQL_FILES = [Path(__file__).with_name(n) for n in ("001_plant_ledger.sql", "002_demo_read.sql", "003_lock_customer_id.sql")]
 @pytest.fixture(scope="module")
 def applied(pg_factory):
     pg = pg_factory()
@@ -80,3 +80,17 @@ def test_old_curtailment_table_is_brought_to_the_reviewed_shape(pg_factory):
                   "where table_name = 'curtailment_claims'").stdout.split())
     assert "claimable_inr" not in cols
     assert {"issued_by", "reason", "lost_energy_method", "review_value_inr"} <= cols
+
+
+def test_customer_id_never_changes_on_an_existing_row(applied):
+    """Review follow-up: an upsert (REST merge-duplicates included) must not move a row to another customer."""
+    applied("insert into customers values ('00000000-0000-0000-0000-0000000000c1', 'c1') on conflict do nothing;"
+            "insert into customers values ('00000000-0000-0000-0000-0000000000c2', 'c2') on conflict do nothing;"
+            "insert into plants (plant_id, customer_id, name) values ('lock1', '00000000-0000-0000-0000-0000000000c1', 'L') "
+            "on conflict do nothing;"
+            "insert into ledger_daily (customer_id, plant_id, date) values "
+            "('00000000-0000-0000-0000-0000000000c1', 'lock1', '2026-05-01') on conflict do nothing;")
+    for t, where in [("plants", "plant_id = 'lock1'"), ("ledger_daily", "plant_id = 'lock1'")]:
+        r = applied(f"update {t} set customer_id = '00000000-0000-0000-0000-0000000000c2' where {where};", ok=False)
+        assert r.returncode != 0 and "customer_id" in r.stderr, t
+    applied("update plants set name = 'renamed' where plant_id = 'lock1';")  # other updates still work
