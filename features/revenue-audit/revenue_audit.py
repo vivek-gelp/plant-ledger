@@ -1,14 +1,19 @@
-"""Independent audit: DSM reconciliation and curtailment claims. Public entry of features/revenue-audit.
+"""Independent audit: DSM reconciliation and curtailment review. Public entry of features/revenue-audit.
 
 - reconcile_dsm(ledger, official): our weekly DSM settlement vs the RPC/SLDC weekly account.
   A week differing by more than 1% of its gross settlement or Rs 10,000 is flagged.
-- curtailment_claims(data, ledger): each logged instruction, the grid frequency during it,
-  whether it looks like a grid-security curtailment, and the compensable MWh and rupees.
-  Rule used: Electricity (Promotion of Generation from Must-Run Power Plants) Rules 2021 say
-  curtailment other than for grid security is compensated at the PPA rate. APTEL (Tanot Wind,
-  11 Sep 2025) treated curtailment as not grid security when frequency and voltage stayed in
-  band. We test frequency only (voltage data not in v1), band 49.90-50.05 Hz (IEGC 2023 band).
-- claim_pack(...): rows a lawyer can file, each with its evidence columns.
+- curtailment_claims(data, ledger): each logged instruction with its issuer, stated reason, the
+  grid frequency during it, and the energy and rupees at stake. Nothing here is called
+  "claimable": in-band frequency does not show a curtailment was commercial, because most
+  grid-security curtailment in India is for line loading, which frequency does not show. An
+  instruction is "worth reviewing" only when frequency stayed in band AND the instruction does not
+  state a grid-security reason. Voltage and line loading are not checked (no data in v1).
+  Lost energy follows the PPA's own deemed-generation formula when plant.json gives one
+  (`ppa_deemed_generation`), otherwise the model's expected output.
+  Law: Electricity (Promotion of Generation from Must-Run Power Plants) Rules 2021, rule 3;
+  APTEL, Tanot Wind Power Ventures v. RERC & Ors, Appeal No. 108 of 2018, 11 Sep 2025, paras 181
+  and 187 (see JUDGMENT below). The frequency band is one of several conditions there.
+- claim_pack(...): an evidence CSV and a printable page per instruction worth reviewing, for counsel.
 Invoice and payment checks are planned for the next milestone (no invoice data yet).
 """
 from __future__ import annotations
@@ -19,6 +24,18 @@ import pandas as pd
 FREQ_BAND = (49.90, 50.05)
 TOL_ABS_INR = 10_000
 TOL_REL = 0.01
+MODEL_METHOD = "model: expected output at the day's soiling and faults"
+# words in an instruction's stated reason that claim grid security; such instructions are not put
+# up for review on frequency alone (the reason itself may still be contested by counsel)
+GRID_SECURITY_WORDS = ("grid security", "security", "transmission", "line loading", "overload", "congestion",
+                       "constraint", "n-1", "contingency", "voltage", "frequency", "outage", "safety", "evacuation")
+JUDGMENT = {
+    "name": "Tanot Wind Power Ventures Pvt. Ltd. v. Rajasthan Electricity Regulatory Commission & Ors",
+    "number": "APTEL Appeal No. 108 of 2018", "date": "11 Sep 2025",
+    "url": "https://aptel.gov.in/sites/default/files/2025-09/Judgement%20in%20Appeal%20No.%20108%20of%202018.pdf",
+    "paras": "181 (curtailment not treated as grid security when the listed conditions hold, including "
+             "frequency in 49.90-50.05 Hz) and 187 (deemed generation / compensation for unlawful blocks)",
+}
 
 
 def reconcile_dsm(ledger, official: pd.DataFrame | None) -> pd.DataFrame | None:
@@ -39,30 +56,74 @@ def reconcile_dsm(ledger, official: pd.DataFrame | None) -> pd.DataFrame | None:
     return r
 
 
+def _stated_grid_security(reason: str) -> bool:
+    r = (reason or "").lower()
+    return any(w in r for w in GRID_SECURITY_WORDS)
+
+
+def _claimed_blocks(data, ledger, start, end) -> tuple[pd.Series, str]:
+    """Energy at stake per block inside the instruction, and the method used.
+
+    With `ppa_deemed_generation` = {"method": "average_hourly", "period": "month" | "contract_year",
+    "hours": "daylight" | "all", "subtract_actual": bool, "clause": "..."} the PPA's own formula is
+    used: average metered generation per hour in the period (curtailed blocks excluded) times the
+    hours curtailed, less what was generated if the clause says so. Otherwise the model's estimate.
+    """
+    b = ledger.blocks
+    m = (b.index >= start) & (b.index < end)
+    rule = data.plant.get("ppa_deemed_generation")
+    if not rule:
+        return b.loc[m, "loss_curtailment_mwh"], MODEL_METHOD
+    if rule.get("method") != "average_hourly":
+        raise ValueError(f"ppa_deemed_generation method {rule.get('method')!r} not supported")
+    freq = {"month": "M", "contract_year": "Y-MAR"}[rule.get("period", "month")]
+    period = b.index.tz_localize(None).to_period(freq) == pd.Timestamp(start).tz_localize(None).to_period(freq)
+    counted = (b["poa_wm2"] > 0) if rule.get("hours", "daylight") == "daylight" else pd.Series(True, index=b.index)
+    free = period & ~b["curtailed"].to_numpy() & counted.to_numpy()
+    per_block = b.loc[free, "actual_mwh"].sum() / max(free.sum(), 1)  # MWh per 15-min block
+    deemed = counted[m].astype(float) * per_block
+    if rule.get("subtract_actual", True):
+        deemed = deemed - b.loc[m, "actual_mwh"]
+    return deemed, rule.get("clause", "PPA deemed-generation clause")
+
+
 def curtailment_claims(data, ledger, tariff_inr_kwh: float | None = None) -> pd.DataFrame:
     tariff = tariff_inr_kwh or data.plant["contract_rate_inr_kwh"]
     b = ledger.blocks
     rows = []
     for _, ev in data.curtailment_log.iterrows():
         m = (b.index >= ev["start"]) & (b.index < ev["end"])
-        lost = float(b.loc[m, "loss_curtailment_mwh"].sum())
+        blocks, method = _claimed_blocks(data, ledger, ev["start"], ev["end"])
+        lost = max(float(blocks.sum()), 0.0)
+        issuer = str(ev.get("issued_by", "") or "").strip() or "issuer not recorded"
+        reason = str(ev.get("reason", "") or "").strip() or "not stated"
+        stated_gs = _stated_grid_security(reason)
         if data.frequency is not None:
             f = data.frequency["hz"].reindex(b.index[m])
             f_mean, f_min, f_max = float(f.mean()), float(f.min()), float(f.max())
             in_band = FREQ_BAND[0] <= f_min and f_max <= FREQ_BAND[1]
-            verdict = "claimable: frequency stayed in band" if in_band else "likely grid security: frequency left band"
         else:
             f_mean = f_min = f_max = np.nan
             in_band = None
+        if in_band is None:
             verdict = "unknown: no frequency data"
+        elif not in_band:
+            verdict = "likely grid security: frequency left the 49.90-50.05 Hz band"
+        elif stated_gs:
+            verdict = (f"grid security stated by {issuer} ('{reason}'): frequency in band does not contradict it; "
+                       "ask for the line-loading record before contesting")
+        else:
+            verdict = (f"worth reviewing: frequency stayed in band and {issuer} stated no grid-security reason "
+                       f"('{reason}'); voltage and line loading not checked")
+        review = bool(in_band) and not stated_gs
         rows.append({"start": ev["start"], "end": ev["end"], "instructed_mw": ev.get("instructed_mw"),
-                     "issued_by": ev.get("issued_by", ""), "lost_mwh": round(lost, 2),
+                     "issued_by": issuer, "reason": reason, "lost_mwh": round(lost, 2), "lost_energy_method": method,
                      "freq_min_hz": round(f_min, 3), "freq_max_hz": round(f_max, 3), "freq_mean_hz": round(f_mean, 3),
                      "grid_security": (not in_band) if in_band is not None else None,
-                     "claimable_inr": round(lost * tariff * 1000, 0) if in_band else 0.0,
+                     "review_value_inr": round(lost * tariff * 1000, 0) if review else 0.0,
                      "dsm_penalty_inr": round(float(b.loc[m, "dsm_penalty_inr"].sum()), 0),
                      "verdict": verdict,
-                     "basis": "Must-Run Rules 2021 r.3; APTEL Tanot Wind (11 Sep 2025)"})
+                     "basis": f"Must-Run Rules 2021 r.3; {JUDGMENT['number']} ({JUDGMENT['date']}) paras 181, 187"})
     return pd.DataFrame(rows)
 
 
@@ -72,18 +133,18 @@ def summary(recon: pd.DataFrame | None, claims: pd.DataFrame) -> dict:
         "dsm_weeks_flagged": 0 if recon is None else int(recon["flag"].sum()),
         "dsm_overcharged_inr": 0.0 if recon is None else float(-recon.loc[recon["flag"] & (recon["difference_inr"] < 0), "difference_inr"].sum()),
         "curtailment_events": int(len(claims)),
-        "curtailment_claimable_inr": float(claims["claimable_inr"].sum()) if len(claims) else 0.0,
+        "curtailment_review_inr": float(claims["review_value_inr"].sum()) if len(claims) else 0.0,
         "curtailment_dsm_penalty_inr": float(claims["dsm_penalty_inr"].sum()) if len(claims) else 0.0,
     }
 
 
 def claim_pack(data, ledger, claims: pd.DataFrame, out_dir) -> list:
-    """Write one evidence CSV and one printable summary page per claimable event.
+    """Write one evidence CSV and one printable page per instruction worth reviewing, for counsel.
 
     Each CSV row is one 15-min block inside the instruction: schedule, metered actual, the
     plant's potential that block (expected output at its current soiling and fault level),
     curtailed energy, grid frequency and rupees at the PPA rate. The CSV's total must equal
-    the claim's lost_mwh; a mismatch raises instead of writing a pack that disagrees with itself.
+    the row's lost_mwh (model or PPA formula); a mismatch raises instead of writing a pack that disagrees with itself.
     """
     import html
     from pathlib import Path
@@ -93,14 +154,15 @@ def claim_pack(data, ledger, claims: pd.DataFrame, out_dir) -> list:
     tariff = data.plant["contract_rate_inr_kwh"]
     b = ledger.blocks
     written = []
-    for _, c in claims[claims["claimable_inr"] > 0].iterrows():
+    for _, c in claims[claims["review_value_inr"] > 0].iterrows():
         m = (b.index >= c["start"]) & (b.index < c["end"])
+        claimed, method = _claimed_blocks(data, ledger, c["start"], c["end"])
         ev = pd.DataFrame({
             "block_start": b.index[m].strftime("%Y-%m-%d %H:%M"),
             "schedule_mwh": b.loc[m, "schedule_mwh"].round(4).to_numpy(),
             "actual_mwh": b.loc[m, "actual_mwh"].round(4).to_numpy(),
-            "potential_mwh": (b.loc[m, "actual_mwh"] + b.loc[m, "loss_curtailment_mwh"]).round(4).to_numpy(),
-            "curtailed_mwh": b.loc[m, "loss_curtailment_mwh"].round(4).to_numpy(),
+            "potential_mwh": (b.loc[m, "actual_mwh"] + claimed).round(4).to_numpy(),
+            "curtailed_mwh": claimed.round(4).to_numpy(),
             "grid_hz": (data.frequency["hz"].reindex(b.index[m]).round(3).to_numpy() if data.frequency is not None else np.nan),
         })
         ev["claim_inr"] = (ev["curtailed_mwh"] * tariff * 1000).round(0)
@@ -112,17 +174,20 @@ def claim_pack(data, ledger, claims: pd.DataFrame, out_dir) -> list:
         rows = "".join(f"<tr><td>{r.block_start[11:]}</td><td>{r.schedule_mwh:.3f}</td><td>{r.actual_mwh:.3f}</td>"
                        f"<td>{r.potential_mwh:.3f}</td><td>{r.curtailed_mwh:.3f}</td><td>{r.grid_hz:.3f}</td><td>{r.claim_inr:,.0f}</td></tr>"
                        for r in ev.itertuples())
-        page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Curtailment claim {tag}</title>
+        page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Curtailment to review {tag}</title>
 <style>body{{font:13px/1.45 system-ui,sans-serif;max-width:780px;margin:24px auto;color:#111}}table{{border-collapse:collapse;width:100%}}
 td,th{{border-bottom:1px solid #ddd;padding:4px 6px;text-align:right}}td:first-child,th:first-child{{text-align:left}}h1{{font-size:18px}}
 @media print{{body{{margin:0}}}}</style></head><body>
-<h1>Curtailment claim: {html.escape(data.plant['name'])}, {pd.Timestamp(c['start']).strftime('%d %b %Y %H:%M')} to {pd.Timestamp(c['end']).strftime('%H:%M')}</h1>
-<p>Instruction: cap {c['instructed_mw']} MW, issued by {html.escape(str(c['issued_by']))}. Grid frequency stayed between {c['freq_min_hz']} and {c['freq_max_hz']} Hz
-(band 49.90 to 50.05 Hz), so the curtailment does not appear to be for grid security.</p>
-<p><b>Energy curtailed: {c['lost_mwh']:.2f} MWh. Compensation claimed at the PPA rate of Rs {tariff}/kWh: Rs {c['claimable_inr']:,.0f}.</b></p>
-<p>Basis: Electricity (Promotion of Generation from Must-Run Power Plants) Rules 2021, rule 3; APTEL, Tanot Wind (11 Sep 2025).
-Potential is the plant's expected output from on-site irradiance at its condition that day (soiling and faults included), so only the curtailment is claimed.
-Voltage has not been checked. Prepared by Plant Ledger for review by counsel; not legal advice.</p>
+<h1>Curtailment to review: {html.escape(data.plant['name'])}, {pd.Timestamp(c['start']).strftime('%d %b %Y %H:%M')} to {pd.Timestamp(c['end']).strftime('%H:%M')}</h1>
+<p><b>Status: worth reviewing, not yet a claim.</b> Instruction: cap {c['instructed_mw']} MW, issued by {html.escape(str(c['issued_by']))},
+stated reason: {html.escape(str(c['reason']))}. Grid frequency stayed between {c['freq_min_hz']} and {c['freq_max_hz']} Hz (band 49.90 to 50.05 Hz).
+In-band frequency alone does not show the curtailment was commercial: line loading and voltage have not been checked,
+and the issuer's own log should be requested before anything is filed.</p>
+<p><b>Energy at stake: {c['lost_mwh']:.2f} MWh, worth Rs {c['review_value_inr']:,.0f} at the PPA rate of Rs {tariff}/kWh.</b>
+Method: {html.escape(method)}.</p>
+<p>Law to review: Electricity (Promotion of Generation from Must-Run Power Plants) Rules 2021, rule 3; {html.escape(JUDGMENT['name'])},
+<a href="{JUDGMENT['url']}">{JUDGMENT['number']}</a>, {JUDGMENT['date']}, paras {html.escape(JUDGMENT['paras'])}.
+The frequency band is one of several conditions listed there. Prepared by Plant Ledger for review by counsel; not legal advice.</p>
 <table><thead><tr><th>Block</th><th>Schedule MWh</th><th>Actual MWh</th><th>Potential MWh</th><th>Curtailed MWh</th><th>Hz</th><th>Rs</th></tr></thead><tbody>{rows}</tbody></table>
 <p>Evidence file: {csv_path.name}. Source: {html.escape(data.source_note)}.</p></body></html>"""
         html_path = out / f"curtailment-{tag}.html"

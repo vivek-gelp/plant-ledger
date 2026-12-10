@@ -33,7 +33,7 @@ create table if not exists repair_list (customer_id uuid not null, plant_id text
 create table if not exists wash_plan (customer_id uuid not null, plant_id text not null, as_of date not null, inverter_id text not null,
   soiling_pct numeric, net_benefit_inr numeric, action text, wash_on date, primary key (plant_id, as_of, inverter_id));
 create table if not exists curtailment_claims (customer_id uuid not null, plant_id text not null, start_ts timestamptz not null, end_ts timestamptz,
-  instructed_mw numeric, lost_mwh numeric, freq_min_hz numeric, freq_max_hz numeric, claimable_inr numeric, verdict text, primary key (plant_id, start_ts));
+  instructed_mw numeric, lost_mwh numeric, freq_min_hz numeric, freq_max_hz numeric, issued_by text, reason text, lost_energy_method text, review_value_inr numeric, verdict text, primary key (plant_id, start_ts));
 create table if not exists dsm_reconciliation (customer_id uuid not null, plant_id text not null, week_start date not null,
   ours_inr numeric, official_inr numeric, difference_inr numeric, flag boolean, primary key (plant_id, week_start));
 create table if not exists runs (run_id uuid primary key default gen_random_uuid(), customer_id uuid not null, plant_id text not null,
