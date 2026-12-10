@@ -5,65 +5,17 @@ security, the only partition ended on 31 Dec 2026, and the policy block failed o
 Supabase-only pieces are stubbed: auth.uid(), and geography becomes text (no PostGIS here).
 Skipped when no Postgres server binaries are installed.
 """
-import glob
-import os
-import shutil
-import subprocess
-import tempfile
 from pathlib import Path
 
 import pytest
 
-SQL = Path(__file__).with_name("001_plant_ledger.sql")
-STUBS = """
-create schema if not exists auth;
-create or replace function auth.uid() returns uuid language sql stable
-  as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
-create role app_user;
-grant usage on schema public, auth to app_user;
-"""
-
-
-def _bin(name):
-    found = shutil.which(name) if name != "initdb" else None
-    for path in sorted(glob.glob(f"/usr/lib/postgresql/*/bin/{name}"), reverse=True):
-        return path
-    return found or shutil.which(name)
-
-
+SQL_FILES = [Path(__file__).with_name(n) for n in ("001_plant_ledger.sql", "002_demo_read.sql")]
 @pytest.fixture(scope="module")
-def pg():
-    initdb, pg_ctl, psql = _bin("initdb"), _bin("pg_ctl"), shutil.which("psql")
-    if not (initdb and pg_ctl and psql):
-        pytest.skip("no Postgres server binaries")
-    as_user = []
-    tmp = tempfile.mkdtemp(prefix="pl-pg-")
-    if os.geteuid() == 0:  # initdb refuses to run as root
-        as_user = ["runuser", "-u", "postgres", "--"]
-        shutil.chown(tmp, "postgres")
-    data, sock = os.path.join(tmp, "data"), tmp
-    subprocess.run([*as_user, initdb, "-D", data, "-U", "postgres", "--auth=trust"], check=True, capture_output=True)
-    subprocess.run([*as_user, pg_ctl, "-D", data, "-o", f"-k {sock} -c listen_addresses='' -p 55432", "-w", "start",
-                    "-l", os.path.join(tmp, "log")], check=True, capture_output=True)
-
-    def run(sql, user="postgres", ok=True):
-        r = subprocess.run([psql, "-h", sock, "-p", "55432", "-U", user, "-d", "postgres", "-v", "ON_ERROR_STOP=1",
-                            "-qAt", "-c", sql], capture_output=True, text=True)
-        if ok and r.returncode:
-            raise AssertionError(r.stderr)
-        return r
-
-    yield run
-    subprocess.run([*as_user, pg_ctl, "-D", data, "-m", "immediate", "stop"], capture_output=True)
-    shutil.rmtree(tmp, ignore_errors=True)
-
-
-@pytest.fixture(scope="module")
-def applied(pg):
-    sql = SQL.read_text().replace("geography(point, 4326)", "text")
-    pg(STUBS)
-    pg(sql)
-    pg(sql)  # the file must be safe to run twice
+def applied(pg_factory):
+    pg = pg_factory()
+    for _ in range(2):  # every file must be safe to run twice
+        for f in SQL_FILES:
+            pg(f.read_text().replace("geography(point, 4326)", "text"))
     pg("grant select on all tables in schema public to app_user;")
     return pg
 
@@ -100,3 +52,31 @@ def test_a_user_sees_only_their_customers_rows(applied):
     # a partition read directly is closed too
     assert applied(as_a + "select count(*) from ledger_daily_2026").stdout.strip() == "0"
     assert applied("set role app_user; select count(*) from customers").stdout.strip() == "0"
+
+
+def test_demo_customer_is_public_and_others_are_not(applied):
+    demo, other = "00000000-0000-0000-0000-0000000000d0", "00000000-0000-0000-0000-0000000000e0"
+    applied(f"insert into customers (customer_id, name, is_demo) values ('{demo}', 'Demo', true), ('{other}', 'Real', false) "
+            "on conflict do nothing;"
+            f"insert into plants (plant_id, customer_id, name) values ('demo1', '{demo}', 'Sample'), ('real1', '{other}', 'Real') "
+            "on conflict do nothing;"
+            f"insert into ledger_daily (customer_id, plant_id, date) values ('{demo}', 'demo1', '2026-05-01'), "
+            f"('{other}', 'real1', '2026-05-01') on conflict do nothing;")
+    anon = "set role app_user;"  # no auth.uid(): an anonymous visitor
+    assert applied(anon + "select string_agg(plant_id, ',' order by plant_id) from plants").stdout.strip() == "demo1"
+    assert applied(anon + "select string_agg(plant_id, ',') from ledger_daily").stdout.strip() == "demo1"
+    assert applied(anon + "select string_agg(name, ',') from customers").stdout.strip() == "Demo"
+    assert applied(anon + "select count(*) from ledger_daily_2026").stdout.strip() == "0"
+
+
+def test_old_curtailment_table_is_brought_to_the_reviewed_shape(pg_factory):
+    """Supabase already ran an earlier 001; create-if-not-exists alone would keep claimable_inr."""
+    pg = pg_factory()
+    pg("create table curtailment_claims (customer_id uuid not null, plant_id text not null, "
+       "start_ts timestamptz not null, claimable_inr numeric, primary key (plant_id, start_ts));")
+    for f in SQL_FILES:
+        pg(f.read_text().replace("geography(point, 4326)", "text"))
+    cols = set(pg("select column_name from information_schema.columns "
+                  "where table_name = 'curtailment_claims'").stdout.split())
+    assert "claimable_inr" not in cols
+    assert {"issued_by", "reason", "lost_energy_method", "review_value_inr"} <= cols
