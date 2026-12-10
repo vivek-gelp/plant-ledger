@@ -75,3 +75,57 @@ def summary(recon: pd.DataFrame | None, claims: pd.DataFrame) -> dict:
         "curtailment_claimable_inr": float(claims["claimable_inr"].sum()) if len(claims) else 0.0,
         "curtailment_dsm_penalty_inr": float(claims["dsm_penalty_inr"].sum()) if len(claims) else 0.0,
     }
+
+
+def claim_pack(data, ledger, claims: pd.DataFrame, out_dir) -> list:
+    """Write one evidence CSV and one printable summary page per claimable event.
+
+    Each CSV row is one 15-min block inside the instruction: schedule, metered actual, the
+    plant's potential that block (expected output at its current soiling and fault level),
+    curtailed energy, grid frequency and rupees at the PPA rate. The CSV's total must equal
+    the claim's lost_mwh; a mismatch raises instead of writing a pack that disagrees with itself.
+    """
+    import html
+    from pathlib import Path
+
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    tariff = data.plant["contract_rate_inr_kwh"]
+    b = ledger.blocks
+    written = []
+    for _, c in claims[claims["claimable_inr"] > 0].iterrows():
+        m = (b.index >= c["start"]) & (b.index < c["end"])
+        ev = pd.DataFrame({
+            "block_start": b.index[m].strftime("%Y-%m-%d %H:%M"),
+            "schedule_mwh": b.loc[m, "schedule_mwh"].round(4).to_numpy(),
+            "actual_mwh": b.loc[m, "actual_mwh"].round(4).to_numpy(),
+            "potential_mwh": (b.loc[m, "actual_mwh"] + b.loc[m, "loss_curtailment_mwh"]).round(4).to_numpy(),
+            "curtailed_mwh": b.loc[m, "loss_curtailment_mwh"].round(4).to_numpy(),
+            "grid_hz": (data.frequency["hz"].reindex(b.index[m]).round(3).to_numpy() if data.frequency is not None else np.nan),
+        })
+        ev["claim_inr"] = (ev["curtailed_mwh"] * tariff * 1000).round(0)
+        if abs(ev["curtailed_mwh"].sum() - c["lost_mwh"]) > 0.02:
+            raise ValueError(f"claim pack for {c['start']} does not add up: {ev['curtailed_mwh'].sum():.2f} vs {c['lost_mwh']:.2f} MWh")
+        tag = pd.Timestamp(c["start"]).strftime("%Y%m%d-%H%M")
+        csv_path = out / f"curtailment-{tag}.csv"
+        ev.to_csv(csv_path, index=False)
+        rows = "".join(f"<tr><td>{r.block_start[11:]}</td><td>{r.schedule_mwh:.3f}</td><td>{r.actual_mwh:.3f}</td>"
+                       f"<td>{r.potential_mwh:.3f}</td><td>{r.curtailed_mwh:.3f}</td><td>{r.grid_hz:.3f}</td><td>{r.claim_inr:,.0f}</td></tr>"
+                       for r in ev.itertuples())
+        page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Curtailment claim {tag}</title>
+<style>body{{font:13px/1.45 system-ui,sans-serif;max-width:780px;margin:24px auto;color:#111}}table{{border-collapse:collapse;width:100%}}
+td,th{{border-bottom:1px solid #ddd;padding:4px 6px;text-align:right}}td:first-child,th:first-child{{text-align:left}}h1{{font-size:18px}}
+@media print{{body{{margin:0}}}}</style></head><body>
+<h1>Curtailment claim: {html.escape(data.plant['name'])}, {pd.Timestamp(c['start']).strftime('%d %b %Y %H:%M')} to {pd.Timestamp(c['end']).strftime('%H:%M')}</h1>
+<p>Instruction: cap {c['instructed_mw']} MW, issued by {html.escape(str(c['issued_by']))}. Grid frequency stayed between {c['freq_min_hz']} and {c['freq_max_hz']} Hz
+(band 49.90 to 50.05 Hz), so the curtailment does not appear to be for grid security.</p>
+<p><b>Energy curtailed: {c['lost_mwh']:.2f} MWh. Compensation claimed at the PPA rate of Rs {tariff}/kWh: Rs {c['claimable_inr']:,.0f}.</b></p>
+<p>Basis: Electricity (Promotion of Generation from Must-Run Power Plants) Rules 2021, rule 3; APTEL, Tanot Wind (11 Sep 2025).
+Potential is the plant's expected output from on-site irradiance at its condition that day (soiling and faults included), so only the curtailment is claimed.
+Voltage has not been checked. Prepared by Plant Ledger for review by counsel; not legal advice.</p>
+<table><thead><tr><th>Block</th><th>Schedule MWh</th><th>Actual MWh</th><th>Potential MWh</th><th>Curtailed MWh</th><th>Hz</th><th>Rs</th></tr></thead><tbody>{rows}</tbody></table>
+<p>Evidence file: {csv_path.name}. Source: {html.escape(data.source_note)}.</p></body></html>"""
+        html_path = out / f"curtailment-{tag}.html"
+        html_path.write_text(page)
+        written += [csv_path, html_path]
+    return written

@@ -7,7 +7,7 @@ Independent audit: recompute weekly DSM settlement and compare with the official
 Ledger; PlantData (official weekly DSM account, curtailment log, grid frequency).
 
 ## Outputs
-`reconcile_dsm`, `curtailment_claims`, `summary` in `revenue_audit.py`; CSVs for the claim pack.
+`reconcile_dsm`, `curtailment_claims`, `summary`, `claim_pack` in `revenue_audit.py`. The claim pack is one evidence CSV (block by block: schedule, actual, potential, curtailed MWh, grid Hz, rupees) and one printable page per claimable event, written to `claim-pack/` by the daily job.
 
 ## How to run and test
 ```
@@ -21,6 +21,7 @@ features/plant-ledger.
 - Every week flagged: the DSM rule in rules.json is wrong for this plant; fix the rule, do not loosen the tolerance.
 - Claims marked unknown: no frequency file uploaded.
 - Voltage is not yet tested, so a 'claimable' verdict needs a lawyer's review.
+- `ValueError: claim pack ... does not add up`: the evidence rows do not sum to the claim; a ledger change broke curtailment accounting. Nothing is written for that event.
 
 ## Data freshness
 Official accounts weekly; rules as in shared/india-dsm-rules.

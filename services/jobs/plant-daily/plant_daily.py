@@ -68,6 +68,8 @@ def run(upload_dir: str | Path, out_dir: str | Path, as_of: str | None = None, d
     if recon is not None:
         recon.to_csv(out / "dsm_reconciliation.csv")
     claims.to_csv(out / "curtailment_claims.csv", index=False)
+    if FEATURES["revenue_audit"] and len(claims):
+        revenue_audit.claim_pack(data, ledger, claims, out / "claim-pack")
     washes.to_csv(out / "wash_verification.csv", index=False)
     plan.to_csv(out / "wash_plan.csv", index=False)
     flags.to_csv(out / "repair_list.csv", index=False)

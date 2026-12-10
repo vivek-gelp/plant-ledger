@@ -19,3 +19,17 @@ def test_grid_security_curtailment_is_not_claimed(plant_data, ledger, truth):
         else:
             assert not row["grid_security"]
     assert c["claimable_inr"].sum() > 0
+
+
+def test_claim_pack_adds_up_and_skips_grid_security(plant_data, ledger, tmp_path):
+    claims = revenue_audit.curtailment_claims(plant_data, ledger)
+    files = revenue_audit.claim_pack(plant_data, ledger, claims, tmp_path)
+    claimable = claims[claims["claimable_inr"] > 0]
+    assert len(files) == 2 * len(claimable)
+    for _, c in claimable.iterrows():
+        tag = c["start"].strftime("%Y%m%d-%H%M")
+        ev = pd.read_csv(tmp_path / f"curtailment-{tag}.csv")
+        assert len(ev) == 16  # 4-hour instruction = 16 blocks
+        assert abs(ev["claim_inr"].sum() - c["claimable_inr"]) < 20
+        assert ev["grid_hz"].between(49.90, 50.05).all()
+        assert "not legal advice" in (tmp_path / f"curtailment-{tag}.html").read_text()
