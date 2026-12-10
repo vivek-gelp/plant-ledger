@@ -23,6 +23,9 @@ services/jobs/plant-daily outputs; data/schema. Python standard library and pand
 ## How it fails
 - A column renamed in a CSV or the schema fails `test_rows_use_only_schema_columns` before anything is deployed.
 - REST errors (401 wrong key, 404 table missing because a migration was not applied) raise from urllib; nothing after the failing table is written. Re-run after fixing: every write is an upsert.
+- `ValueError ... not synthetic`: `--demo` was given for a plant whose plant.json source does not start with "synthetic". Demo makes every row public; only the sample plant may use it.
+- `plant ... belongs to another customer; nothing published` (PermissionError over REST, a raised exception in SQL): the plant_id is already in the database under a different customer. Check the customer id; plant rows are never moved between customers by this job.
+- An existing customer row is never updated here, so `is_demo` and the name stay as they are; change them by hand in the database if that is really meant.
 
 ## Data freshness
 Run after each plant-daily run (once a day per plant). A run's id is derived from plant and as-of date, so re-running a day overwrites it.

@@ -64,6 +64,13 @@ def test_rest_upsert_sends_service_key_and_conflict_keys(published):
     seen = []
 
     class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # ownership check: plant not yet in the database
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"[]")
+
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             seen.append((self.path, self.headers["apikey"], self.headers["Prefer"], len(body)))
@@ -94,3 +101,75 @@ def test_web_fixture_load_script_loads(pg_factory):
     fx = json.loads((ROOT / "apps/web/fixtures/sample.json").read_text())
     assert int(run("select count(*) from ledger_daily").stdout) == len(fx["ledger_daily"])
     assert run("select is_demo from customers").stdout.strip() == "t"
+
+
+# Review, before real customer data: one wrong flag or a reused plant_id must not publish or move a
+# customer's ledger.
+OTHER = "00000000-0000-0000-0000-0000000000b2"
+
+
+def _db(pg_factory):
+    run = pg_factory()
+    for f in SCHEMA:
+        run(f.read_text().replace("geography(point, 4326)", "text"))
+    return run
+
+
+def test_demo_refused_for_a_plant_not_marked_synthetic(sample_dir, tmp_path):
+    import shutil
+    up = tmp_path / "up"
+    shutil.copytree(sample_dir, up)
+    plant = json.loads((up / "plant.json").read_text())
+    (up / "plant.json").write_text(json.dumps({**plant, "source": "customer upload 2026-05-27"}))
+    out = tmp_path / "out"
+    plant_daily.run(sample_dir, out, "2026-05-26")
+    with pytest.raises(ValueError, match="synthetic"):
+        publish_ledger.rows(up, out, DEMO, demo=True)
+    assert publish_ledger.rows(up, out, DEMO, demo=False)["customers"][0]["is_demo"] is False
+
+
+def test_publishing_never_flips_is_demo_on_an_existing_customer(published, pg_factory):
+    run = _db(pg_factory)
+    run(f"insert into customers (customer_id, name, is_demo) values ('{DEMO}', 'Real customer', false);")
+    run(publish_ledger.to_sql(published))  # published was built with demo=True
+    assert run("select is_demo from customers").stdout.strip() == "f"
+
+
+def test_sql_refuses_a_plant_owned_by_another_customer(published, pg_factory):
+    run = _db(pg_factory)
+    run(f"insert into customers (customer_id, name) values ('{OTHER}', 'A');"
+        f"insert into plants (plant_id, customer_id, name) values ('{published['plants'][0]['plant_id']}', '{OTHER}', 'A plant');")
+    r = run(publish_ledger.to_sql(published), ok=False)
+    assert r.returncode != 0 and "another customer" in r.stderr
+    assert run("select customer_id from plants").stdout.strip() == OTHER
+    assert run("select count(*) from ledger_daily").stdout.strip() == "0"
+
+
+def test_rest_refuses_a_plant_owned_by_another_customer(published):
+    posted = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps([{"customer_id": OTHER}]).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            posted.append(self.path)
+            self.send_response(201)
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        with pytest.raises(PermissionError, match="another customer"):
+            publish_ledger.upsert_rest(published, f"http://127.0.0.1:{srv.server_port}", "k")
+    finally:
+        srv.shutdown()
+    assert posted == []
