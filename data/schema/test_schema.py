@@ -67,3 +67,16 @@ def test_demo_customer_is_public_and_others_are_not(applied):
     assert applied(anon + "select string_agg(plant_id, ',') from ledger_daily").stdout.strip() == "demo1"
     assert applied(anon + "select string_agg(name, ',') from customers").stdout.strip() == "Demo"
     assert applied(anon + "select count(*) from ledger_daily_2026").stdout.strip() == "0"
+
+
+def test_old_curtailment_table_is_brought_to_the_reviewed_shape(pg_factory):
+    """Supabase already ran an earlier 001; create-if-not-exists alone would keep claimable_inr."""
+    pg = pg_factory()
+    pg("create table curtailment_claims (customer_id uuid not null, plant_id text not null, "
+       "start_ts timestamptz not null, claimable_inr numeric, primary key (plant_id, start_ts));")
+    for f in SQL_FILES:
+        pg(f.read_text().replace("geography(point, 4326)", "text"))
+    cols = set(pg("select column_name from information_schema.columns "
+                  "where table_name = 'curtailment_claims'").stdout.split())
+    assert "claimable_inr" not in cols
+    assert {"issued_by", "reason", "lost_energy_method", "review_value_inr"} <= cols

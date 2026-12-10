@@ -3,6 +3,14 @@
 -- Safe to run more than once. Tested by data/schema/test_schema.py.
 alter table customers add column if not exists is_demo boolean not null default false;
 
+-- curtailment_claims as first created (milestone 0) had claimable_inr. "create table if not exists"
+-- in 001 does not change a table that already exists, so bring old databases to the reviewed shape.
+alter table curtailment_claims drop column if exists claimable_inr;
+alter table curtailment_claims add column if not exists issued_by text;
+alter table curtailment_claims add column if not exists reason text;
+alter table curtailment_claims add column if not exists lost_energy_method text;
+alter table curtailment_claims add column if not exists review_value_inr numeric;
+
 -- security definer so the check can read customers/customer_members without recursing into their own policies
 create or replace function public.can_read_customer(cid uuid) returns boolean
   language sql stable security definer set search_path = public as $$
