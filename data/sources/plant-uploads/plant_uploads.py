@@ -102,6 +102,15 @@ def load(folder: str | Path) -> PlantData:
         missing = expected_inv - set(inverter.columns)
         if missing:
             errors.append(f"inverter_power_wide.csv: no column for {sorted(missing)[:5]}")
+    if inverter is not None and meter is not None:
+        producing = meter.index[meter["actual_mwh"] > 0.02 * cap * 0.25]  # above twilight output
+        cols = [c for c in inverter.columns if c in {i["inverter_id"] for i in plant.get("inverters", [])}]
+        have = inverter.reindex(producing)[cols]
+        gaps = producing[have.isna().any(axis=1).to_numpy()]
+        if len(gaps):
+            warnings.append(f"inverter_power_wide.csv: {len(gaps)} blocks with metered export have no reading for at least "
+                            f"one inverter (first {gaps[0]:%d %b %Y %H:%M}); the ledger reports them as data gaps and "
+                            "leaves them out of the loss split")
     if meter is not None and schedule is not None:
         gap = meter.index.difference(schedule.index)
         if len(gap) > 0.01 * len(meter):
