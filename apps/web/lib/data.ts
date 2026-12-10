@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import fixture from "../fixtures/sample.json";
 
 export type Plant = { plant_id: string; name: string; capacity_ac_mw: number; connection: string;
-  state_code: string; source: string; as_of: string };
+  state_code: string; source: string; as_of: string; ledger_as_of?: string | null };
 export type Day = { date: string; expected_mwh: number; actual_mwh: number; revenue_inr: number;
   loss_soiling_inr: number; loss_fault_inr: number; loss_outage_inr: number; loss_curtailment_inr: number;
   loss_unexplained_inr: number; dsm_penalty_inr: number; dsm_forecast_inr: number; dsm_curtailment_inr: number;
@@ -34,12 +34,21 @@ function latest<T extends { as_of: string }>(rows: T[]): T[] {
   return rows.filter((r) => r.as_of === last);
 }
 
+// plants.as_of is the date of the uploaded data; the list shows the latest ledger run instead,
+// which is the date the numbers on the plant page are for.
+function withLedgerDate(plants: Plant[], runs: { plant_id: string; as_of: string }[]): Plant[] {
+  return plants.map((p) => ({ ...p, ledger_as_of: runs.filter((r) => r.plant_id === p.plant_id)
+    .reduce<string | null>((m, r) => (m === null || r.as_of > m ? r.as_of : m), null) }));
+}
+
 export async function getPlants(): Promise<Plant[]> {
-  if (dataSource === "fixture") return F.plants;
+  if (dataSource === "fixture") return withLedgerDate(F.plants, F.runs);
   const db = createClient(url!, key!, { auth: { persistSession: false } });
   const { data, error } = await db.from("plants").select("plant_id,name,capacity_ac_mw,connection,state_code,source,as_of").order("name");
   if (error) throw new Error(`plants: ${error.message}`);
-  return data as Plant[];
+  const runs = await db.from("runs").select("plant_id,as_of");
+  if (runs.error) throw new Error(`runs: ${runs.error.message}`);
+  return withLedgerDate(data as Plant[], runs.data as { plant_id: string; as_of: string }[]);
 }
 
 export async function getLedger(plantId: string): Promise<Ledger | null> {
