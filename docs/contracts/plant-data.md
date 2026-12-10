@@ -31,5 +31,13 @@ GET {GLOBE_API_URL}/v1/plants?country_code=IND&state_code=IN-RJ&near=27.53,71.92
     technology, status, capacity_ac_mw, capacity_dc_mwp, connection, commissioned_year, lat, lon, as_of}]}
 ```
 
+Agreed with the globe thread on 10 Dec 2026 (its copy: `docs/contracts/plants-v1.md` in
+vivek-gelp/renewables-globe, which is the master). Additions on their side, all optional:
+`technology`, `limit` (max 1000) and `cursor` query parameters with `next_cursor` in the response;
+MCP tools `get_plant(plant_id)` and `find_plants(...)`; unknown numbers are null, never 0; hidden
+countries (Russia today) are never returned. `plant_id` is `'pl_' + sha1(source_id:source_ref)[:12]`.
+Fields are only added within v1; a breaking change becomes plants/v2, served beside v1 for 90 days.
+The API ships in the globe's milestone 4; until then test against the sample in their file.
+
 `globe_plant_id` in Plant Ledger's plants table holds the globe's `plant_id`. Nothing in this repo
-writes to the globe's database. Proposed 10 Dec 2026; the globe product owns the final shape.
+writes to the globe's database.
