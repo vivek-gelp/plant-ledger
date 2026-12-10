@@ -4,7 +4,7 @@
 The Plant Ledger web app: a list of plants and each plant's morning ledger (rupees lost by cause, daily chart with a table view, repair list, wash plan, curtailment instructions, DSM weeks to query). Reads results only; never runs models.
 
 ## Inputs
-Supabase tables from `data/schema`, written by `services/jobs/publish-ledger`, read with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (public by design: row-level security lets an anonymous visitor read only the demo customer). Without those settings, or with `PL_DATA=fixture`, it reads `fixtures/sample.json`.
+Supabase tables from `data/schema`, written by `services/jobs/publish-ledger`, read with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (public by design: row-level security lets an anonymous visitor read only the demo customer). Production builds take them from `.env.production` (the preview project's public URL and publishable key; never the service-role key). With `PL_DATA=fixture`, or without those settings, it reads `fixtures/sample.json`.
 
 ## Outputs
 Pages `/` and `/plants/[id]`, deployed on Vercel (project root `apps/web`), one preview per pull request.
