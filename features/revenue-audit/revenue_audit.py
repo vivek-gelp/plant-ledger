@@ -11,8 +11,10 @@
   Lost energy follows the PPA's own deemed-generation formula when plant.json gives one
   (`ppa_deemed_generation`), otherwise the model's expected output.
   Law: Electricity (Promotion of Generation from Must-Run Power Plants) Rules 2021, rule 3;
-  APTEL, Tanot Wind Power Ventures v. RERC & Ors, Appeal No. 108 of 2018, 11 Sep 2025, paras 181
-  and 187 (see JUDGMENT below). The frequency band is one of several conditions there.
+  APTEL, Tanot Wind Power Ventures v. RERC & Ors, Appeal No. 108 of 2018, 11 Sep 2025: para 181
+  (five conditions, adopted from Appeal 197 of 2019 para 135; PARA_181_CONDITIONS below), para 186
+  (the 50.05 Hz threshold; para 187 prints "50.5 Hz", read as a typo) and para 187 (compensation).
+  The pack tests only the frequency condition; counsel checks the other four.
 - claim_pack(...): an evidence CSV and a printable page per instruction worth reviewing, for counsel.
 Invoice and payment checks are planned for the next milestone (no invoice data yet).
 """
@@ -33,9 +35,19 @@ JUDGMENT = {
     "name": "Tanot Wind Power Ventures Pvt. Ltd. v. Rajasthan Electricity Regulatory Commission & Ors",
     "number": "APTEL Appeal No. 108 of 2018", "date": "11 Sep 2025",
     "url": "https://aptel.gov.in/sites/default/files/2025-09/Judgement%20in%20Appeal%20No.%20108%20of%202018.pdf",
-    "paras": "181 (curtailment not treated as grid security when the listed conditions hold, including "
-             "frequency in 49.90-50.05 Hz) and 187 (deemed generation / compensation for unlawful blocks)",
+    "paras": "181 (curtailment is not for grid security when all five conditions below hold; test adopted from "
+             "APTEL Appeal No. 197 of 2019, 2 Aug 2021, para 135), 186 (frequency threshold 50.05 Hz; frequency "
+             "became the only test there because margin data was incomplete) and 187 (compensation for "
+             "unlawful curtailment; it prints 50.5 Hz, which reads as a typo for 50.05)",
 }
+# Para 181: all must hold for a curtailment not to be for grid security. Plant Ledger checks only the first.
+PARA_181_CONDITIONS = (
+    "Grid frequency between 49.90 and 50.05 Hz",
+    "Voltage within 380 to 420 kV on 400 kV lines, or 198 to 245 kV on 220 kV lines",
+    "No network overloading or transmission constraint",
+    "Margin available to back down conventional generation",
+    "The state was overdrawing or buying short-term power while backing down its own sources",
+)
 
 
 def reconcile_dsm(ledger, official: pd.DataFrame | None) -> pd.DataFrame | None:
@@ -187,7 +199,9 @@ and the issuer's own log should be requested before anything is filed.</p>
 Method: {html.escape(method)}.</p>
 <p>Law to review: Electricity (Promotion of Generation from Must-Run Power Plants) Rules 2021, rule 3; {html.escape(JUDGMENT['name'])},
 <a href="{JUDGMENT['url']}">{JUDGMENT['number']}</a>, {JUDGMENT['date']}, paras {html.escape(JUDGMENT['paras'])}.
-The frequency band is one of several conditions listed there. Prepared by Plant Ledger for review by counsel; not legal advice.</p>
+Prepared by Plant Ledger for review by counsel; not legal advice.</p>
+<p>Para 181 conditions for counsel to check (all must hold; this pack has checked only the first):</p>
+<ol>{"".join(f"<li>{html.escape(x)}</li>" for x in PARA_181_CONDITIONS)}</ol>
 <table><thead><tr><th>Block</th><th>Schedule MWh</th><th>Actual MWh</th><th>Potential MWh</th><th>Curtailed MWh</th><th>Hz</th><th>Rs</th></tr></thead><tbody>{rows}</tbody></table>
 <p>Evidence file: {csv_path.name}. Source: {html.escape(data.source_note)}.</p></body></html>"""
         html_path = out / f"curtailment-{tag}.html"
