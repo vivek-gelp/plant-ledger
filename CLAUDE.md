@@ -29,7 +29,7 @@ python services/jobs/plant-daily/plant_daily.py /tmp/sample /tmp/out --as-of 202
 - Secrets live in environment settings, never in the repo. Customer data never goes in the repo.
 - A preview per pull request; production changes only by merging to main.
 - Data: keep raw uploads untouched with upload date; validate on ingest and stop on failure; every output shows its source and as-of date; PDF extraction (DSM accounts, invoices) is checked against the PDF's own totals.
-- DSM and PPA rules are dated data in `shared/india-dsm-rules/rules.json` with source links; never hard-code a band or rate in code. A rule stays `unverified` until checked against the notified text and the official account.
+- DSM and PPA rules are dated data in `shared/india-dsm-rules/rules.json` with source links; never hard-code a band or rate in code. A rule's status moves from `text-checked` to `account-matched` only when the ledger reproduces an official account; no claim is filed on a rule that is not account-matched without a person's review.
 - Read-only towards plants: no equipment control, no schedule submission. Data hosted in India (CEA cyber rules for 50 MW+ from 1 Apr 2027).
 - A milestone is done when tests pass and the deployed preview (or the generated report) shows it, with a link or screenshot.
 - One thread per milestone, started from the spec and the dossiers.

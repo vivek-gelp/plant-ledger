@@ -185,6 +185,6 @@ def render(ctx: dict) -> str:
 {_table(recon_flagged, {"week_start": "Week of", "ours_inr": "Our recomputation", "official_inr": "Official account", "difference_inr": "Difference", "note": "What to do"}, "Official weekly accounts match our recomputation.")}
 
 <h2>Notes</h2>
-<ul class="note">{warn}<li>DSM rules used: {html.escape(rule_note)}. "unverified" means numbers come from a secondary source and must be checked against the notified regulation before a claim is filed.</li>
+<ul class="note">{warn}<li>DSM rules used: {html.escape(rule_note)}. "text-checked" means checked against the notified regulation text; "account-matched" means also reproduced from an official weekly account.</li>
 <li>Report generated for {html.escape(str(as_of))}. Expected output from on-site irradiance (PVWatts via pvlib).</li></ul>
 </main></body></html>"""
