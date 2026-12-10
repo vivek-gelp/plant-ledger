@@ -7,6 +7,10 @@
   services/jobs/plant-daily mapped onto data/schema columns. Nothing is recomputed here.
 - to_sql(rows) -> str: idempotent `insert ... on conflict do update` statements (re-running a day
   overwrites it). Used to load the sample plant through the SQL editor or the Supabase connector.
+- Guards (review, before real customer data): demo=True is refused unless plant.json's source
+  starts with "synthetic"; an existing customer row is never updated (is_demo cannot flip); a plant
+  already owned by another customer stops the whole publish (SQL raises, REST refuses before writing),
+  and no upsert ever changes a row's customer_id.
 - upsert_rest(rows, url, key): the same through Supabase's REST API. The URL and service-role key
   come from environment settings (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY), never the repo.
 """
@@ -16,6 +20,7 @@ import argparse
 import json
 import math
 import os
+import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
@@ -49,6 +54,8 @@ def rows(upload_dir, out_dir, customer_id: str, demo: bool = False, customer_nam
     plant = json.loads((up / "plant.json").read_text())
     run = json.loads((out / "run.json").read_text())
     pid, as_of = plant["plant_id"], run["as_of"]
+    if demo and not str(plant.get("source", "")).startswith("synthetic"):
+        raise ValueError(f"--demo makes {pid} public to anyone; refused because plant.json source is not synthetic")
     run_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"plant-ledger:{pid}:{as_of}"))  # same run, same id: re-runs overwrite
     base = {"customer_id": customer_id, "plant_id": pid}
     r = {t: [] for t in ORDER}
@@ -101,12 +108,20 @@ def _lit(v) -> str:
 
 def to_sql(r: dict) -> str:
     out = ["begin;"]
+    for p in r["plants"]:
+        out.append(f"do $$ begin if exists (select 1 from plants where plant_id = {_lit(p['plant_id'])} "
+                   f"and customer_id <> {_lit(p['customer_id'])}::uuid) then raise exception "
+                   f"'plant % belongs to another customer; nothing published', {_lit(p['plant_id'])}; end if; end $$;")
     for t in ORDER:
         for row in r[t]:
             cols = list(row)
             vals = ", ".join(_lit(row[c]) for c in cols)
-            upd = ", ".join(f"{c} = excluded.{c}" for c in cols if c not in KEYS[t]) or f"{KEYS[t][0]} = excluded.{KEYS[t][0]}"
-            out.append(f"insert into {t} ({', '.join(cols)}) values ({vals}) on conflict ({', '.join(KEYS[t])}) do update set {upd};")
+            head = f"insert into {t} ({', '.join(cols)}) values ({vals}) on conflict ({', '.join(KEYS[t])})"
+            upd = ", ".join(f"{c} = excluded.{c}" for c in cols if c not in KEYS[t] and c != "customer_id")
+            if t == "customers" or not upd:
+                out.append(f"{head} do nothing;")  # an existing customer (and its is_demo) is never changed here
+            else:
+                out.append(f"{head} do update set {upd} where {t}.customer_id = excluded.customer_id;")
     out.append("commit;")
     return "\n".join(out) + "\n"
 
@@ -114,14 +129,23 @@ def to_sql(r: dict) -> str:
 def upsert_rest(r: dict, url: str | None = None, key: str | None = None, timeout: int = 60) -> dict:
     url = (url or os.environ["SUPABASE_URL"]).rstrip("/")
     key = key or os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+    auth = {"apikey": key, "Authorization": f"Bearer {key}"}
+    for p in r["plants"]:
+        q = urllib.parse.quote(p["plant_id"], safe="")
+        req = urllib.request.Request(f"{url}/rest/v1/plants?plant_id=eq.{q}&select=customer_id", headers=auth)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (URL from settings)
+            owners = {o["customer_id"] for o in json.load(resp)}
+        if owners - {p["customer_id"]}:
+            raise PermissionError(f"plant {p['plant_id']} belongs to another customer; nothing published")
     counts = {}
     for t in ORDER:
         if not r[t]:
             continue
+        # customers: insert only, so an existing customer's is_demo is never changed
+        prefer = "resolution=ignore-duplicates" if t == "customers" else "resolution=merge-duplicates"
         req = urllib.request.Request(
             f"{url}/rest/v1/{t}?on_conflict={','.join(KEYS[t])}", data=json.dumps(r[t], default=str).encode(), method="POST",
-            headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json",
-                     "Prefer": "resolution=merge-duplicates,return=minimal"})
+            headers={**auth, "Content-Type": "application/json", "Prefer": f"{prefer},return=minimal"})
         with urllib.request.urlopen(req, timeout=timeout):  # noqa: S310 (URL from settings)
             counts[t] = len(r[t])
     return counts
