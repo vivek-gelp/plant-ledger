@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-for rel in ["shared/pv-model", "shared/india-dsm-rules", "data/sources/plant-uploads", "data/sources/sample-plant",
+for rel in ["shared/pv-model", "shared/india-dsm-rules", "data/sources/plant-uploads", "data/sources/sample-plant", "data/sources/forecast-api",
             "features/plant-ledger", "features/revenue-audit", "features/cleaning-planner",
             "features/confirm-and-fix", "apps/plant-ledger-report", "services/jobs/plant-daily"]:
     sys.path.insert(0, str(ROOT / rel))

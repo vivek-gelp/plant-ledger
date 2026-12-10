@@ -17,3 +17,27 @@ Every file is CSV with a header row. Timestamps are ISO 8601 with offset (`2026-
 | rain_daily.csv, rain_forecast.csv | date, rain_mm | no |
 
 Column names and codes match the globe product's plants table (vivek-gelp/renewables-globe, data/schema/001_base.sql): plant_id, source_id, source_ref, name, country_code (ISO3), state_code (ISO 3166-2), technology, status, capacity_ac_mw, capacity_dc_mwp, connection (ists|state|distribution), commissioned_year, geom, as_of. A customer plant keeps its own plant_id and may store the globe's plant_id as globe_plant_id to link the two.
+
+## Plant records from the globe product (pulled, not shared)
+
+The globe product owns the public plants table in its own database. Plant Ledger keeps customer
+plants in its own database and, when it needs the public record, pulls it from the globe's API
+(MCP server over the same endpoints for agents):
+
+```
+GET {GLOBE_API_URL}/v1/plants/{globe_plant_id}
+GET {GLOBE_API_URL}/v1/plants?country_code=IND&state_code=IN-RJ&near=27.53,71.92&radius_km=5
+-> {"contract": "plants/v1", "plants": [{plant_id, source_id, source_ref, name, country_code, state_code,
+    technology, status, capacity_ac_mw, capacity_dc_mwp, connection, commissioned_year, lat, lon, as_of}]}
+```
+
+Agreed with the globe thread on 10 Dec 2026 (its copy: `docs/contracts/plants-v1.md` in
+vivek-gelp/renewables-globe, which is the master). Additions on their side, all optional:
+`technology`, `limit` (max 1000) and `cursor` query parameters with `next_cursor` in the response;
+MCP tools `get_plant(plant_id)` and `find_plants(...)`; unknown numbers are null, never 0; hidden
+countries (Russia today) are never returned. `plant_id` is `'pl_' + sha1(source_id:source_ref)[:12]`.
+Fields are only added within v1; a breaking change becomes plants/v2, served beside v1 for 90 days.
+The API ships in the globe's milestone 4; until then test against the sample in their file.
+
+`globe_plant_id` in Plant Ledger's plants table holds the globe's `plant_id`. Nothing in this repo
+writes to the globe's database.

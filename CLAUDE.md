@@ -21,6 +21,7 @@ python services/jobs/plant-daily/plant_daily.py /tmp/sample /tmp/out --as-of 202
 - Dependencies run one way: data/sources → features → apps; shared/ may be used by all; services/jobs wires them together.
 - Import a folder only through its public entry file (named after the folder, e.g. `plant_ledger.py`), never its internals.
 - A feature can be deleted by deleting its folder and its switch in `services/jobs/plant-daily`.
+- Other products (globe, forecasting) live in their own repos and databases. Never install or copy their code: pull what you need through their versioned API (or MCP), with a contract in `docs/contracts/` and a contract test in the consuming folder. See `docs/decisions/2026-12-10-separate-databases-apis-not-shared-code.md`.
 - Tests and sample data live in the folder they test. Shared fixtures (the synthetic plant) are in the root `conftest.py`.
 
 ## Build rules
