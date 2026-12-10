@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pv-model"
+version = "0.1.0"
+description = "Plant Ledger shared module: pv-model"
+requires-python = ">=3.11"
+dependencies = ["numpy>=2.0", "pandas>=2.2", "pvlib>=0.11"]
+
+[tool.setuptools]
+py-modules = ["pv_model"]

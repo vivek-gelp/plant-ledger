@@ -1,0 +1,6 @@
+line-length = 140
+[lint]
+select = ["E", "F", "I"]
+ignore = ["E731", "E501"]  # long HTML template lines; formatter keeps code readable
+[lint.isort]
+known-first-party = ["pv_model", "dsm_rules", "plant_uploads", "sample_plant", "plant_ledger", "revenue_audit", "cleaning_planner", "confirm_fix", "plant_ledger_report", "plant_daily"]
