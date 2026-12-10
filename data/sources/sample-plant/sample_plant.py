@@ -1,6 +1,6 @@
 """Synthetic 50 MW solar plant in western Rajasthan. Public entry of data/sources/sample-plant.
 
-Writes files in the plant-upload format (shared/contracts/plant-data.md) with known,
+Writes files in the plant-upload format (docs/contracts/plant-data.md) with known,
 injected problems, so every feature can be tested against the truth:
 soiling per inverter, washes (two logged but not done), six faulty SCBs, one inverter
 trip, six curtailment instructions (four with normal grid frequency), QCA schedule
