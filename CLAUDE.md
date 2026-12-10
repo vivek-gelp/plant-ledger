@@ -37,4 +37,4 @@ python services/jobs/plant-daily/plant_daily.py /tmp/sample /tmp/out --as-of 202
 - Decisions a later session would have to ask again go in `docs/decisions/`. Dropping a rule needs its reason written there.
 
 ## Upstream projects (depend, not fork)
-pvlib (BSD-3-Clause), numpy (BSD-3), pandas (BSD-3). RdTools (MIT) is the planned soiling cross-check; not yet used.
+pvlib (BSD-3-Clause), numpy (BSD-3), pandas (BSD-3). RdTools (MIT) is the planned soiling cross-check; not yet used. Candidates with triggers (pvanalytics, solar-data-tools, PVOps, CAMS, NASA POWER) are in `docs/decisions/2026-12-10-upstream-candidates.md`; add each here with its licence when adopted.
