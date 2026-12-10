@@ -1,13 +1,12 @@
 """Expected-power model for PV plants. Public entry of shared/pv-model.
 
-Two functions, both vectorised over numpy arrays so one call can cover
-one plant for a year or 100k plants for one timestamp:
+- expected_ac_kw(poa_wm2, temp_air_c, dc_kwp, ac_kw, ...)   from plane-of-array irradiance
+  measured on site (plant ledger, cleaning, fault finding). Vectorised over numpy arrays.
+- clearsky_poa(...) for the synthetic sample plant.
 
-- expected_ac_kw(poa_wm2, temp_air_c, dc_kwp, ac_kw, ...)   when plane-of-array
-  irradiance is measured on site (plant ledger, cleaning, fault finding).
-- estimate_ac_kw_from_ghi(ghi_wm2, temp_air_c, dc_kwp, ac_kw, lat, lon, times, ...)
-  when only horizontal irradiance from a weather feed is known (globe live output,
-  shadow forecast). Assumes fixed tilt = |latitude|, facing the equator.
+Internal to Plant Ledger. Other products do not import this code: per Vivek's decision of
+10 Dec 2026 (docs/decisions/2026-12-10-separate-databases-apis-not-shared-code.md), products
+share results through APIs, never code.
 
 Model: PVWatts DC (pvlib) with a cell-temperature correction, flat system losses,
 then clipping at inverter AC rating. Simple on purpose; the wedge is in what we do
@@ -47,52 +46,3 @@ def clearsky_poa(lat: float, lon: float, times: pd.DatetimeIndex,
     return poa["poa_global"].fillna(0.0).clip(lower=0)
 
 
-def solar_position(times, lat, lon):
-    """Vectorised solar zenith and azimuth (degrees), NOAA approximation (~0.1 deg).
-
-    times, lat, lon broadcast together, so N plants x 1 time or 1 plant x N times both work.
-    """
-    t = pd.DatetimeIndex(np.ravel(times))
-    if t.tz is None:
-        t = t.tz_localize("UTC")
-    t = t.tz_convert("UTC")
-    shape = np.broadcast(np.empty(len(t)).reshape(np.shape(times) or (len(t),)), lat, lon).shape
-    doy = np.broadcast_to(t.dayofyear.to_numpy().reshape(np.shape(times) or (len(t),)), shape)
-    hour = np.broadcast_to((t.hour + t.minute / 60 + t.second / 3600).to_numpy().reshape(np.shape(times) or (len(t),)), shape)
-    lat_r = np.radians(np.broadcast_to(lat, shape))
-    lon = np.broadcast_to(lon, shape)
-    g = 2 * np.pi / 365 * (doy - 1 + (hour - 12) / 24)
-    eqt = 229.18 * (0.000075 + 0.001868 * np.cos(g) - 0.032077 * np.sin(g)
-                    - 0.014615 * np.cos(2 * g) - 0.040849 * np.sin(2 * g))
-    decl = (0.006918 - 0.399912 * np.cos(g) + 0.070257 * np.sin(g) - 0.006758 * np.cos(2 * g)
-            + 0.000907 * np.sin(2 * g) - 0.002697 * np.cos(3 * g) + 0.00148 * np.sin(3 * g))
-    tst = hour * 60 + eqt + 4 * lon
-    ha = np.radians(tst / 4 - 180)
-    cos_z = np.sin(lat_r) * np.sin(decl) + np.cos(lat_r) * np.cos(decl) * np.cos(ha)
-    zen = np.degrees(np.arccos(np.clip(cos_z, -1, 1)))
-    sin_z = np.sin(np.radians(zen))
-    cos_az = np.where(sin_z > 1e-6, (np.sin(decl) - np.sin(lat_r) * cos_z) / (np.cos(lat_r) * sin_z + 1e-12), 1.0)
-    az = np.degrees(np.arccos(np.clip(cos_az, -1, 1)))
-    az = np.where(ha > 0, 360 - az, az)
-    return zen, az
-
-
-def estimate_ac_kw_from_ghi(ghi_wm2, temp_air_c, dc_kwp, ac_kw, lat, lon, times):
-    """Vectorised AC estimate (kW) from GHI for many plants at once.
-
-    Arguments broadcast together (e.g. 100k plants at one timestamp, or one plant over a
-    year). Assumes fixed tilt = |lat| facing the equator, Erbs split, isotropic sky.
-    Error is about 10-15% per block: fine for a map, not for DSM settlement.
-    """
-    zen, azi = solar_position(times, lat, lon)
-    t = pd.DatetimeIndex(np.ravel(times))
-    doy = np.broadcast_to(t.dayofyear.to_numpy().reshape(np.shape(times) or (len(t),)), zen.shape)
-    ghi = np.clip(np.broadcast_to(np.asarray(ghi_wm2, dtype=float), zen.shape), 0, None)
-    erbs = pvlib.irradiance.erbs(ghi, zen, doy)
-    lat_b = np.broadcast_to(np.asarray(lat, dtype=float), zen.shape)
-    tilt = np.abs(lat_b)
-    surf_az = np.where(lat_b >= 0, 180.0, 0.0)
-    poa = pvlib.irradiance.get_total_irradiance(tilt, surf_az, zen, azi,
-                                                erbs["dni"], ghi, erbs["dhi"])["poa_global"]
-    poa = np.where(zen < 90, np.nan_to_num(np.asarray(poa, dtype=float)), 0.0)
-    return expected_ac_kw(poa, temp_air_c, dc_kwp, ac_kw)
