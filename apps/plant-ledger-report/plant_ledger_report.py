@@ -135,6 +135,9 @@ def render(ctx: dict) -> str:
         ("Plant losses (soiling, faults, outages)", "dsm_plant_inr")])
     a = ctx["audit_summary"]
     warn = "".join(f"<li>{html.escape(w)}</li>" for w in ctx.get("warnings", []))
+    gaps = int(y.get("data_gap_blocks", 0))
+    gap_note = (f'<p class="muted">{gaps} of yesterday\'s sunny blocks had no reading for at least one inverter. '
+                'Losses in those blocks are counted from the meter and shown as unexplained, not as an outage.</p>') if gaps else ""
     rule_note = ", ".join(f"{k} ({v})" for k, v in ctx["rule_status"].items())
     flags, plan, washes, claims, recon = ctx["flags"], ctx["plan"], ctx["washes"], ctx["claims"], ctx["recon"]
     bad_washes = washes[washes["verified"] == False] if len(washes) else washes  # noqa: E712
@@ -145,6 +148,7 @@ def render(ctx: dict) -> str:
 <p class="muted">Plant Ledger · {html.escape(p['name'])} · {p['capacity_ac_mw']:.0f} MW AC · {p['connection'].upper()} · {p['state_code']}</p>
 <h1>{ydate}: the plant lost {inr(lost_y)}</h1>
 <p class="muted">{inr(lost_mtd)} so far this month, {100 * lost_mtd / max(mtd['revenue_inr'].sum(), 1):.1f}% of revenue. Data: {html.escape(ctx['source_note'])}.</p>
+{gap_note}
 <div class="tiles">
 <div class="tile"><span>Energy lost yesterday</span><b>{y['loss_total_mwh']:.1f} MWh</b><span>{inr(y['loss_total_inr'])} at the PPA rate</span></div>
 <div class="tile"><span>DSM penalty yesterday</span><b>{inr(y['dsm_penalty_inr'])}</b><span>rule {html.escape(str(y['dsm_rule']))}</span></div>
