@@ -1,0 +1,39 @@
+# CLAUDE.md: rules for working in Plant Ledger
+
+## Purpose
+Daily rupee ledger for Indian solar plants: DSM penalty and lost energy split by cause, independent DSM audit and curtailment claims, sensorless cleaning plan with wash verification, and a confirm-and-fix repair list. Scope is `docs/spec.md`; change the spec before changing scope.
+
+## Stack
+Python 3.12 (numpy, pandas, pvlib) for data and features. Later: Supabase Postgres in the Mumbai region (tables in `data/schema`), Next.js on Vercel for `apps/web`, scheduled runs in GitHub Actions. Boring technology everywhere except the wedge (cost attribution and the rules engine).
+
+## Run and test
+```
+pip install -r requirements.txt
+pytest -q                                   # all tests; root conftest.py puts each folder's entry on the path
+ruff check .                                # lint
+python tools/readme-check/readme_check.py   # every folder README has the 8 headings
+python data/sources/sample-plant/sample_plant.py /tmp/sample
+python services/jobs/plant-daily/plant_daily.py /tmp/sample /tmp/out --as-of 2026-05-26
+```
+
+## Folder rules
+- One folder per data source, feature, app and job, each with a README holding: Purpose; Inputs; Outputs; How to run and test; Depends on; How it fails; Data freshness; Owner and status. CI fails otherwise.
+- Dependencies run one way: data/sources → features → apps; shared/ may be used by all; services/jobs wires them together.
+- Import a folder only through its public entry file (named after the folder, e.g. `plant_ledger.py`), never its internals.
+- A feature can be deleted by deleting its folder and its switch in `services/jobs/plant-daily`.
+- Tests and sample data live in the folder they test. Shared fixtures (the synthetic plant) are in the root `conftest.py`.
+
+## Build rules
+- Small pull requests, one change each, opened as drafts, reviewed (code review and security review) before merge.
+- Every parser and calculation has tests on real or synthetic sample files with known truth; one smoke test per screen; a bug fix starts with a failing test.
+- Secrets live in environment settings, never in the repo. Customer data never goes in the repo.
+- A preview per pull request; production changes only by merging to main.
+- Data: keep raw uploads untouched with upload date; validate on ingest and stop on failure; every output shows its source and as-of date; PDF extraction (DSM accounts, invoices) is checked against the PDF's own totals.
+- DSM and PPA rules are dated data in `shared/india-dsm-rules/rules.json` with source links; never hard-code a band or rate in code. A rule stays `unverified` until checked against the notified text and the official account.
+- Read-only towards plants: no equipment control, no schedule submission. Data hosted in India (CEA cyber rules for 50 MW+ from 1 Apr 2027).
+- A milestone is done when tests pass and the deployed preview (or the generated report) shows it, with a link or screenshot.
+- One thread per milestone, started from the spec and the dossiers.
+- Decisions a later session would have to ask again go in `docs/decisions/`. Dropping a rule needs its reason written there.
+
+## Upstream projects (depend, not fork)
+pvlib (BSD-3-Clause), numpy (BSD-3), pandas (BSD-3). RdTools (MIT) is the planned soiling cross-check; not yet used.
