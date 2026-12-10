@@ -1,0 +1,28 @@
+# data/schema
+
+## Purpose
+Postgres (Supabase) tables for Plant Ledger outputs, so the web app reads results instead of running models.
+
+## Inputs
+Outputs of services/jobs/plant-daily.
+
+## Outputs
+`001_plant_ledger.sql`: plants, ledger_daily, repair_list, wash_plan, curtailment_claims, dsm_reconciliation, runs; customers and customer_members; all with row-level security, partitions included. `ledger_daily` has yearly partitions 2025 to 2030 plus a default partition.
+
+## How to run and test
+Apply with the Supabase CLI (`supabase db push`) in a Mumbai-region project. Not applied yet: milestone 4. The file is safe to run twice.
+
+`pytest -q data/schema` starts a throwaway local Postgres, applies the file twice (with `auth.uid()` stubbed and geography as text), and checks that every table has RLS, that a 2027 or later write succeeds, and that a user sees only their own customer's rows. It skips if no Postgres server binaries are installed.
+
+## Depends on
+Supabase (Postgres 15+).
+
+## How it fails
+A row without customer_id is rejected (NOT NULL); a user sees nothing if their customer_id is not in `customer_members`.
+Rows landing in `ledger_daily_default` mean the next year's partition was not created: add it each December and move those rows. A new table added without RLS fails `test_schema.py`.
+
+## Data freshness
+Written once per plant per day by the daily job.
+
+## Owner and status
+Owner: Vivek. Status: draft, not applied.

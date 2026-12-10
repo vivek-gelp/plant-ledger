@@ -1,0 +1,54 @@
+{
+  "_about": "Dated DSM rules for wind and solar (WS) sellers. Each rule applies from valid_from to valid_to inclusive. Bands are deviation %, measured against the denominator below; rates are % of contract rate. A plant's regime can be overridden (e.g. Karnataka HC stay petitioners stay on the pre-April-2026 rule). Status 'unverified' means the numbers come from a secondary or draft source and must be checked against the notified regulation before any claim is filed.",
+  "rules": [
+    {
+      "id": "cerc-dsm-2024-solar",
+      "title": "CERC DSM Regulations 2024, WS seller, solar, available-capacity basis",
+      "applies_to": ["solar", "hybrid"],
+      "valid_from": "2024-09-16",
+      "valid_to": "2026-03-31",
+      "x_weight_avc": 1.0,
+      "bands": [
+        {"upto_pct": 10, "over_receivable_pct": 100, "under_payable_pct": 100},
+        {"upto_pct": 15, "over_receivable_pct": 90, "under_payable_pct": 110},
+        {"upto_pct": 20, "over_receivable_pct": 50, "under_payable_pct": 150},
+        {"upto_pct": null, "over_receivable_pct": 0, "under_payable_pct": 200}
+      ],
+      "status": "unverified",
+      "source": "Band edges after the ±10% tolerance are an assumption pending the notified 2024 text; tolerance ±10% per CERC order of 31 Mar 2026 coverage",
+      "source_urls": ["https://www.cercind.gov.in/Regulations/SOR192.pdf"]
+    },
+    {
+      "id": "cerc-dsm-2024-solar-fy2027",
+      "title": "CERC DSM 2024 as amended, solar ±5% tolerance, X = 100% (FY 2026-27)",
+      "applies_to": ["solar", "hybrid"],
+      "valid_from": "2026-04-01",
+      "valid_to": "2027-03-31",
+      "x_weight_avc": 1.0,
+      "bands": [
+        {"upto_pct": 5, "over_receivable_pct": 100, "under_payable_pct": 100},
+        {"upto_pct": 10, "over_receivable_pct": 90, "under_payable_pct": 110},
+        {"upto_pct": 20, "over_receivable_pct": 50, "under_payable_pct": 150},
+        {"upto_pct": null, "over_receivable_pct": 0, "under_payable_pct": 200}
+      ],
+      "status": "unverified",
+      "source": "Rates and band edges from the WS table in CERC's Statement of Reasons (SOR192); ±5% tolerance and X trajectory from CERC order of 31 Mar 2026 as summarised by JSA",
+      "source_urls": [
+        "https://www.cercind.gov.in/Regulations/SOR192.pdf",
+        "https://www.jsalaw.com/wp-content/uploads/2026/04/JSA-Prism-ElectricityPower-April-2026-CERC-Order.Final_.pdf"
+      ]
+    },
+    {
+      "id": "cerc-dsm-2024-solar-fy2028",
+      "title": "As FY2027 with X = 90% (solar)",
+      "applies_to": ["solar", "hybrid"],
+      "valid_from": "2027-04-01",
+      "valid_to": "2028-03-31",
+      "x_weight_avc": 0.9,
+      "bands_from": "cerc-dsm-2024-solar-fy2027",
+      "status": "unverified",
+      "source": "JSA summary of CERC order 31 Mar 2026 (X 90/75/55 for solar 2027-30); SolarQuarter reports 80/60/40/20, so confirm against the order",
+      "source_urls": ["https://www.jsalaw.com/wp-content/uploads/2026/04/JSA-Prism-ElectricityPower-April-2026-CERC-Order.Final_.pdf"]
+    }
+  ]
+}
