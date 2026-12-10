@@ -4,9 +4,10 @@ create table if not exists customer_members (customer_id uuid references custome
 
 create table if not exists plants (
   plant_id text primary key, customer_id uuid not null references customers,
-  name text not null, lat double precision, lon double precision,
-  capacity_ac_mw numeric, capacity_dc_mwp numeric, connection text check (connection in ('ists','state')),
-  state_code text, country_code text default 'IN', technology text default 'solar',
+  globe_plant_id text,  -- link to renewables-globe plants.plant_id
+  name text not null, geom geography(point, 4326),
+  capacity_ac_mw numeric, capacity_dc_mwp numeric, connection text check (connection in ('ists','state','distribution')),
+  state_code text, country_code text default 'IND', technology text default 'solar', status text, commissioned_year int,
   contract_rate_inr_kwh numeric, dsm_regime_override text, source text, as_of date);
 
 create table if not exists ledger_daily (

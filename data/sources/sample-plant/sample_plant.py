@@ -151,7 +151,7 @@ def generate(out: Path, start="2026-03-15", end="2026-06-30", seed=7) -> dict:
     plant = {
         "plant_id": "IN-RJ-SAMPLE-01", "name": "Sample Plant (synthetic)", "lat": LAT, "lon": LON,
         "capacity_ac_mw": N_INV * INV_AC_KW / 1000, "capacity_dc_mwp": N_INV * INV_DC_KWP / 1000,
-        "connection": "ists", "state_code": "RJ", "country_code": "IN", "technology": "solar",
+        "connection": "ists", "state_code": "IN-RJ", "country_code": "IND", "technology": "solar",
         "contract_rate_inr_kwh": TARIFF, "dsm_regime_override": None,
         "cost_per_wash_inr": 9500, "max_washes_per_day": 3,
         "inverters": [{"inverter_id": f"INV{i+1:02d}", "ac_kw": INV_AC_KW, "dc_kwp": INV_DC_KWP,

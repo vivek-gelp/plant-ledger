@@ -4,7 +4,7 @@ Every file is CSV with a header row. Timestamps are ISO 8601 with offset (`2026-
 
 | File | Columns | Required |
 |---|---|---|
-| plant.json | plant_id, name, lat, lon, capacity_ac_mw, capacity_dc_mwp, connection (ists/state), state_code, country_code, technology, contract_rate_inr_kwh, dsm_regime_override, cost_per_wash_inr, max_washes_per_day, inverters[{inverter_id, ac_kw, dc_kwp, scbs[{scb_id, dc_kwp, strings}]}], source, as_of | yes |
+| plant.json | plant_id, name, lat, lon, capacity_ac_mw, capacity_dc_mwp, connection (ists/state/distribution), state_code (ISO 3166-2, e.g. IN-RJ), country_code (ISO3, e.g. IND), technology, contract_rate_inr_kwh, dsm_regime_override, cost_per_wash_inr, max_washes_per_day, inverters[{inverter_id, ac_kw, dc_kwp, scbs[{scb_id, dc_kwp, strings}]}], source, as_of | yes |
 | weather.csv | ts, poa_wm2, temp_air_c | yes |
 | meter.csv | ts, actual_mwh (ABT/SEM main meter) | yes |
 | schedule.csv | ts, schedule_mwh, avc_mw, revision | yes |
@@ -16,4 +16,4 @@ Every file is CSV with a header row. Timestamps are ISO 8601 with offset (`2026-
 | dsm_account_weekly.csv | week_start (Monday), dsm_charge_inr (signed, + = receivable) | no: reconciliation skipped |
 | rain_daily.csv, rain_forecast.csv | date, rain_mm | no |
 
-The plants table column names match the globe product's plants table (plant_id, name, lat, lon, capacity_ac_mw, capacity_dc_mwp, connection, state_code, country_code, technology).
+Column names and codes match the globe product's plants table (vivek-gelp/renewables-globe, data/schema/001_base.sql): plant_id, source_id, source_ref, name, country_code (ISO3), state_code (ISO 3166-2), technology, status, capacity_ac_mw, capacity_dc_mwp, connection (ists|state|distribution), commissioned_year, geom, as_of. A customer plant keeps its own plant_id and may store the globe's plant_id as globe_plant_id to link the two.
