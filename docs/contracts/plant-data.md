@@ -17,3 +17,19 @@ Every file is CSV with a header row. Timestamps are ISO 8601 with offset (`2026-
 | rain_daily.csv, rain_forecast.csv | date, rain_mm | no |
 
 Column names and codes match the globe product's plants table (vivek-gelp/renewables-globe, data/schema/001_base.sql): plant_id, source_id, source_ref, name, country_code (ISO3), state_code (ISO 3166-2), technology, status, capacity_ac_mw, capacity_dc_mwp, connection (ists|state|distribution), commissioned_year, geom, as_of. A customer plant keeps its own plant_id and may store the globe's plant_id as globe_plant_id to link the two.
+
+## Plant records from the globe product (pulled, not shared)
+
+The globe product owns the public plants table in its own database. Plant Ledger keeps customer
+plants in its own database and, when it needs the public record, pulls it from the globe's API
+(MCP server over the same endpoints for agents):
+
+```
+GET {GLOBE_API_URL}/v1/plants/{globe_plant_id}
+GET {GLOBE_API_URL}/v1/plants?country_code=IND&state_code=IN-RJ&near=27.53,71.92&radius_km=5
+-> {"contract": "plants/v1", "plants": [{plant_id, source_id, source_ref, name, country_code, state_code,
+    technology, status, capacity_ac_mw, capacity_dc_mwp, connection, commissioned_year, lat, lon, as_of}]}
+```
+
+`globe_plant_id` in Plant Ledger's plants table holds the globe's `plant_id`. Nothing in this repo
+writes to the globe's database. Proposed 10 Dec 2026; the globe product owns the final shape.
