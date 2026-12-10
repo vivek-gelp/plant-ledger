@@ -179,7 +179,7 @@ def render(ctx: dict) -> str:
 
 <h2>Curtailment claims</h2>
 {_table(claims, {"start": "Start", "instructed_mw": "Cap MW", "lost_mwh": "Lost MWh", "freq_max_hz": "Max Hz", "issued_by": "Issued by", "reason": "Stated reason", "review_value_inr": "At stake", "verdict": "Verdict"}, "No curtailment instructions logged.")}
-<p class="note">Worth reviewing means frequency stayed in the 49.90 to 50.05 Hz band and the instruction stated no grid-security reason. That alone does not show the curtailment was commercial: line loading and voltage are not checked. Law to review: Must-Run Rules 2021, rule 3; <a href="https://aptel.gov.in/sites/default/files/2025-09/Judgement%20in%20Appeal%20No.%20108%20of%202018.pdf">APTEL Appeal No. 108 of 2018</a> (Tanot Wind, 11 Sep 2025), paras 181 and 187. Not legal advice: counsel reviews before anything is filed.</p>
+<p class="note">Worth reviewing means frequency stayed in the 49.90 to 50.05 Hz band and the instruction stated no grid-security reason. That alone does not show the curtailment was commercial: line loading and voltage are not checked. Law to review: Must-Run Rules 2021, rule 3; <a href="https://aptel.gov.in/sites/default/files/2025-09/Judgement%20in%20Appeal%20No.%20108%20of%202018.pdf">APTEL Appeal No. 108 of 2018</a> (Tanot Wind, 11 Sep 2025), para 181 (five conditions; frequency is only the first), para 186 (50.05 Hz) and para 187 (compensation). Not legal advice: counsel reviews before anything is filed.</p>
 
 <h2>DSM account weeks to query</h2>
 {_table(recon_flagged, {"week_start": "Week of", "ours_inr": "Our recomputation", "official_inr": "Official account", "difference_inr": "Difference", "note": "What to do"}, "Official weekly accounts match our recomputation.")}

@@ -78,6 +78,9 @@ def test_claim_pack_adds_up_and_skips_grid_security(plant_data, ledger, tmp_path
         assert "not legal advice" in page
         # fix 11: the judgment is linked with its paragraphs
         assert "aptel.gov.in" in page and "Appeal No. 108 of 2018" in page and "181" in page
+        # para 181's five conditions are listed for counsel; only frequency is tested by the pack
+        assert all(cond in page for cond in revenue_audit.PARA_181_CONDITIONS)
+        assert "186" in page and "Tanot Wind Power Ventures" in page
 
 
 def test_ppa_formula_without_subtracting_actual(plant_data, ledger):
