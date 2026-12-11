@@ -25,7 +25,7 @@ python services/jobs/plant-daily/plant_daily.py /tmp/sample /tmp/out --as-of 202
 - Tests and sample data live in the folder they test. Shared fixtures (the synthetic plant) are in the root `conftest.py`.
 
 ## Build rules
-- Small pull requests, one change each, opened as drafts, reviewed (code review and security review) before merge.
+- One milestone or one coherent feature per pull request, opened as a draft and reviewed (code review and security review) before merge. Hold pushes until the batch is ready (Vercel Hobby allows 100 deployments a day per account). See `docs/decisions/2026-12-11-batch-prs.md`.
 - Every parser and calculation has tests on real or synthetic sample files with known truth; one smoke test per screen; a bug fix starts with a failing test.
 - Secrets live in environment settings, never in the repo. Customer data never goes in the repo.
 - A preview per pull request; production changes only by merging to main.
