@@ -9,4 +9,4 @@ Checked against primary text (read through text extraction, 10 Dec 2026):
 
 Rules now carry status `text-checked`. They become `account-matched` only when the ledger reproduces an official RPC account for a real plant (milestone 1).
 
-Not yet modelled: Reg 8(8) as substituted by the Second Amendment 2025 (zero charge for infirm power or over-injection when frequency is above 50.05 Hz), and the Karnataka HC stay for its petitioners (use dsm_regime_override in plant.json).
+Not yet modelled: Reg 8(8) as substituted by the Second Amendment 2025 (infirm power before commercial operation only: zero charge for unscheduled infirm power, and for over-injection of scheduled infirm power when frequency is above 50.05 Hz; commissioned WS sellers stay under Reg 8(4), see 2026-12-10-erpc-account-vs-dsm-rules.md), and the Karnataka HC stay for its petitioners (use dsm_regime_override in plant.json).
