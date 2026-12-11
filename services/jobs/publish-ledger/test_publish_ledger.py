@@ -10,7 +10,7 @@ import pytest
 import plant_daily
 
 ROOT = Path(__file__).resolve().parents[3]
-SCHEMA = [ROOT / "data/schema/001_plant_ledger.sql", ROOT / "data/schema/002_demo_read.sql"]
+SCHEMA = [ROOT / "data/schema/001_plant_ledger.sql", ROOT / "data/schema/002_demo_read.sql", ROOT / "data/schema/003_lock_customer_id.sql"]
 DEMO = "00000000-0000-0000-0000-00000000de30"
 
 
