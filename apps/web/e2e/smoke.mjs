@@ -23,6 +23,8 @@ await page.goto(base);
 if (!(await page.getByRole("heading", { name: "Plants" }).isVisible())) fail("home: no Plants heading");
 const link = page.getByRole("link", { name: "Sample Plant (synthetic)" });
 if (!(await link.isVisible())) fail("home: sample plant not listed");
+// the list shows the date of the latest ledger run, not the upload's data date
+if (!(await page.getByRole("cell", { name: "2026-05-26" }).isVisible())) fail("home: ledger date 2026-05-26 not shown");
 if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/home.png`, fullPage: true });
 
 await link.click();
