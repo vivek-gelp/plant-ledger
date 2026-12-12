@@ -38,10 +38,23 @@ if ((await page.locator("svg rect").count()) < 100) fail("plant: chart has too f
 if (await page.getByText(/claimable/i).count()) fail("plant: the word claimable must not appear");
 if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/plant.png`, fullPage: true });
 
+// public DSM audit: our recomputation beside ERPC's printed weekly account for TALCHER SOLAR
+await page.goto(base);
+await page.getByRole("link", { name: "TALCHER SOLAR" }).click();
+await page.waitForURL(/\/audits\//);
+const ah1 = await page.locator("h1").innerText();
+if (!/matches the ERPC account/.test(ah1)) fail(`audit: unexpected heading ${ah1}`);
+if (!(await page.getByText("₹2,13,866 paid").first().isVisible())) fail("audit: official net ₹2,13,866 paid not shown");
+if ((await page.locator("tbody tr").count()) !== 7) fail("audit: expected 7 day rows");
+if (!(await page.getByText(/stays text-checked/).isVisible())) fail("audit: rule-status note missing");
+if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/audit.png`, fullPage: true });
+const anf = await page.goto(`${base}/audits/NOPE`);
+if (anf.status() !== 404) fail(`missing audit should 404, got ${anf.status()}`);
+
 const nf = await page.goto(`${base}/plants/NOPE`);
 if (nf.status() !== 404) fail(`missing plant should 404, got ${nf.status()}`);
 if (errors.length) fail(`page errors: ${errors.join("; ")}`);
 await browser.close();
 app.kill();
-console.log("smoke: home, plant and not-found screens OK");
+console.log("smoke: home, plant, public audit and not-found screens OK");
 process.exit(0);

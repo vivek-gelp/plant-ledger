@@ -9,8 +9,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-for rel in ["data/sources/sample-plant", "services/jobs/plant-daily", "services/jobs/publish-ledger"]:
+for rel in ["data/sources/sample-plant", "services/jobs/plant-daily", "services/jobs/publish-ledger", "services/jobs/public-dsm-audit"]:
     sys.path.insert(0, str(ROOT / rel))
+import public_dsm_audit  # noqa: E402
 import publish_ledger  # noqa: E402
 
 import plant_daily  # noqa: E402
@@ -36,4 +37,8 @@ with tempfile.TemporaryDirectory() as t:
         sql.append(f"insert into {t} ({cols}) select {cols} from json_populate_recordset(null::{t}, $j${data}$j$::json) "
                    "on conflict do nothing;")
     (ROOT / "apps/web/fixtures/sample-load.sql").write_text("\n".join(sql) + "\n")
-print("wrote apps/web/fixtures/sample.json and sample-load.sql")
+# public DSM audits from the real ERPC sample week (public statutory data)
+audits = public_dsm_audit.rows(ROOT / "data/sources/rpc-dsm-accounts/samples/erpc-2025-11-17")
+(ROOT / "apps/web/fixtures/public-audits.json").write_text(json.dumps(audits, indent=0))
+(ROOT / "apps/web/fixtures/public-audits-load.sql").write_text(public_dsm_audit.to_sql(audits))
+print("wrote apps/web/fixtures/sample.json, sample-load.sql, public-audits.json and public-audits-load.sql")

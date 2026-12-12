@@ -16,6 +16,8 @@ jobs:
         run: ruff check .
       - name: Folder READMEs
         run: python tools/readme-check/readme_check.py
+      - name: Import rules
+        run: python tools/import-check/import_check.py
       - name: Tests
         run: pytest -q
   web:
