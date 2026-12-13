@@ -36,6 +36,8 @@ for (const h of ["Where the money went", "Repair list", "Wash plan", "Curtailmen
 }
 if ((await page.locator("svg rect").count()) < 100) fail("plant: chart has too few bars");
 if (await page.getByText(/claimable/i).count()) fail("plant: the word claimable must not appear");
+if (await page.getByText("cerc-dsm-2024-solar-fy2027", { exact: true }).count()) fail("plant: raw rule id shown instead of its title");
+if (!(await page.getByText(/paid|received/).first().isVisible())) fail("plant: DSM weeks should say paid or received");
 if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/plant.png`, fullPage: true });
 
 // public DSM audit: our recomputation beside ERPC's printed weekly account for TALCHER SOLAR
@@ -53,6 +55,14 @@ if (anf.status() !== 404) fail(`missing audit should 404, got ${anf.status()}`);
 for (const path of ["/audits/%E0%A4%A", "/plants/%E0%A4%A"]) {
   const bad = await page.goto(`${base}${path}`);
   if (bad.status() !== 404) fail(`malformed address ${path} should 404, got ${bad.status()}`);
+}
+
+// CSV downloads
+for (const [path, head] of [["/plants/IN-RJ-SAMPLE-01/download?list=repairs", "string_box,"], ["/plants/IN-RJ-SAMPLE-01/download?list=washes", "inverter,"],
+  ["/audits/erpc-2025-11-17-talcher-solar/download", "date,official_net_inr"]]) {
+  const r = await fetch(base + path);
+  const t = (await r.text()).replace(/^\ufeff/, "");
+  if (!r.ok || !t.startsWith(head) || !(r.headers.get("content-type") || "").startsWith("text/csv")) fail(`csv ${path}: ${r.status} ${t.slice(0, 40)}`);
 }
 
 const nf = await page.goto(`${base}/plants/NOPE`);

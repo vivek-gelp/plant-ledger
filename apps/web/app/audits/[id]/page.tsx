@@ -29,11 +29,12 @@ export default async function AuditPage({ params }: { params: Promise<{ id: stri
         <span>paid in the account, as the rules allow</span></div>
     </div>
     <h2>Day by day</h2>
-    <table><thead><tr><th>Date</th><th className="num">Official net</th><th className="num">Ours</th><th className="num">Gap</th>
+    <table tabIndex={0} aria-label="Day by day"><thead><tr><th>Date</th><th className="num">Official net</th><th className="num">Ours</th><th className="num">Gap</th>
       <th className="num">Deviation MWh</th><th className="num">Blocks beyond first band</th></tr></thead>
-      <tbody>{days.map((d) => (<tr key={d.date}><td>{d.date}</td><td className="num">{inrExact(d.account_net_inr)}</td>
+      <tbody>{days.map((d) => (<tr key={d.date}><td className="date">{d.date}</td><td className="num">{inrExact(d.account_net_inr)}</td>
         <td className="num">{inrExact(d.engine_net_inr)}</td><td className="num">{gap(d.gap_inr)}</td>
-        <td className="num">{d.deviation_mwh.toFixed(3)}</td><td className="num">{d.blocks_beyond_first_band}</td></tr>))}</tbody></table>
+        <td className="num">{d.deviation_mwh.toFixed(3).replace("-", "−")}</td><td className="num">{d.blocks_beyond_first_band}</td></tr>))}</tbody></table>
+    <p className="download"><a href={`/audits/${encodeURIComponent(a.audit_id)}/download`} download>Download day table (CSV)</a></p>
     <p className="note">Day figures are summed from the account&apos;s block-wise data file. The weekly account prints totals in lakh rupees
       rounded to the rupee, so the days can add up to a few paise more or less than the printed week.</p>
     <p className="note">Source: {a.publisher}, &ldquo;{a.source_title}&rdquo;, found at <a href={a.listing_url}>{a.listing_url}</a>,

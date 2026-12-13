@@ -20,7 +20,7 @@ export default function LossChart({ days }: { days: Day[] }) {
   const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
   return (<figure style={{ margin: 0 }}>
     <div className="legend">{SERIES.map(([n, , c]) => <span key={n}><i style={{ background: c }} />{n}</span>)}</div>
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Rupees lost per day by cause">
+    <div className="chart-scroll" tabIndex={0} role="region" aria-label="Chart of rupees lost per day; scroll sideways on small screens"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Rupees lost per day by cause">
       {ticks.map((t) => (<g key={t}><line className="grid" x1={L} x2={W} y1={y(t)} y2={y(t)} />
         <text className="tick" x={L - 6} y={y(t) + 4} textAnchor="end">{inr(t)}</text></g>))}
       {days.map((d, i) => {
@@ -38,7 +38,7 @@ export default function LossChart({ days }: { days: Day[] }) {
           {i % 7 === 0 && <text className="tick" x={x + w / 2} y={H - 6} textAnchor="middle">{d.date.slice(5)}</text>}
         </g>);
       })}
-    </svg>
-    <figcaption className="note">Hover a day for its split. Losses are valued at the PPA rate; DSM penalty is the loss against a perfect schedule.</figcaption>
+    </svg></div>
+    <figcaption className="note">Point at a day for its split, or open the table view below. Losses are valued at the PPA rate; DSM penalty is the loss against a perfect schedule.</figcaption>
   </figure>);
 }
