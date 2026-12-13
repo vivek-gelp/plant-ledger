@@ -41,4 +41,8 @@ with tempfile.TemporaryDirectory() as t:
 audits = public_dsm_audit.rows(ROOT / "data/sources/rpc-dsm-accounts/samples/erpc-2025-11-17")
 (ROOT / "apps/web/fixtures/public-audits.json").write_text(json.dumps(audits, indent=0))
 (ROOT / "apps/web/fixtures/public-audits-load.sql").write_text(public_dsm_audit.to_sql(audits))
-print("wrote apps/web/fixtures/sample.json, sample-load.sql, public-audits.json and public-audits-load.sql")
+# DSM rule titles for display (the web app shows titles, not ids); rules.json stays the single source
+rules = json.loads((ROOT / "shared/india-dsm-rules/rules.json").read_text())
+rules = rules["rules"] if isinstance(rules, dict) else rules
+(ROOT / "apps/web/lib/rule-titles.json").write_text(json.dumps({r["id"]: r["title"] for r in rules}, indent=0, ensure_ascii=False) + "\n")
+print("wrote apps/web/fixtures/sample.json, sample-load.sql, public-audits.json, public-audits-load.sql and lib/rule-titles.json")

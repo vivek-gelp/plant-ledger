@@ -55,3 +55,12 @@ def test_sql_loads_and_is_public(audit, pg_factory):
     run(sql)  # re-running overwrites
     assert run("set role app_user; select count(*) from public_dsm_audit_days").stdout.strip() == "7"
     assert run("set role app_user; select entity from public_dsm_audits").stdout.strip() == "TALCHER SOLAR"
+
+
+def test_avc_cannot_be_inferred_from_a_week_without_deviation():
+    import pandas as pd
+    blocks = pd.DataFrame({"deviation_mwh": [0.0, 0.01], "deviation_pct": [0.0, 0.2]})
+    with pytest.raises(ValueError, match="AVC"):
+        public_dsm_audit.infer_avc_mw(blocks, "QUIET SOLAR")
+    blocks = pd.DataFrame({"deviation_mwh": [0.25, 0.5], "deviation_pct": [10.0, 20.0]})
+    assert public_dsm_audit.infer_avc_mw(blocks, "X") == 10.0

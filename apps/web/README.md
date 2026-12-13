@@ -4,8 +4,10 @@
 The Plant Ledger web app: a list of plants and each plant's morning ledger (rupees lost by cause, daily chart with a table view, repair list, wash plan, curtailment instructions, DSM weeks to query), and public DSM audits (our recomputation beside a regional power committee's published weekly account). Reads results only; never runs models.
 
 Subfolders:
-- `app/`: Next.js pages. `page.tsx` (home), `plants/[id]/` (one plant's ledger), `audits/[id]/` (one public DSM audit), `not-found.tsx`, `layout.tsx`, `globals.css`.
-- `lib/data.ts`: the only place that reads data, from Supabase or from `fixtures/`; pages never query directly.
+- `proxy.ts`: answers 404 for addresses with broken percent-escapes, which Next would otherwise answer with 500.
+- `app/`: Next.js pages. `page.tsx` (home), `plants/[id]/` (one plant's ledger, plus `download?list=repairs|washes` CSV), `audits/[id]/` (one public DSM audit, plus `download` CSV of the day table), `error.tsx` (plain-language error with Try again), `not-found.tsx`, `layout.tsx`, `globals.css`.
+- `DESIGN.md`: the recorded look (tokens, type sizes, rules such as money direction in words). Change it before changing `globals.css`.
+- `lib/data.ts`: the only place that reads data, from Supabase or from `fixtures/`; pages never query directly. `lib/csv.ts` builds CSV downloads (formula-safe). `lib/rule-titles.json` is generated from `shared/india-dsm-rules/rules.json` by `scripts/make_fixture.py`; `scripts/test_rule_titles.py` fails if it is stale.
 - `fixtures/`: bundled sample data for builds without Supabase, plus the SQL that loads the same rows into Supabase. Generated; do not edit by hand.
 - `scripts/make_fixture.py`: regenerates `fixtures/` by running the jobs on the synthetic plant and the ERPC sample week.
 - `e2e/smoke.mjs`: one Playwright smoke test per screen.

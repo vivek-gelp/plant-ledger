@@ -46,6 +46,14 @@ def _num(v):
     return None if math.isnan(v) else round(v, 3)
 
 
+def infer_avc_mw(blocks: pd.DataFrame, entity: str) -> float:
+    """AVC in MW from deviation MWh / deviation % over blocks above 0.5%; stops if there are none."""
+    sel = blocks["deviation_pct"] > 0.5
+    if not sel.any():
+        raise ValueError(f"{entity}: cannot infer AVC, no block has deviation above 0.5% this week")
+    return round(float(np.median((blocks["deviation_mwh"].abs() / (blocks["deviation_pct"] / 100))[sel])) / 0.25, 3)
+
+
 def rows(sample_dir) -> dict:
     folder = Path(sample_dir)
     rpc.verify_raw(folder)
@@ -58,8 +66,7 @@ def rows(sample_dir) -> dict:
         blocks = rpc.load_blockwise_xlsx(folder / "blockwise.xlsx", entity)
         rpc.check_blockwise_against_account(blocks, acct, entity)
         rate = float(np.median(blocks["contract_rate_inr_mwh"])) / 1000
-        sel = blocks["deviation_pct"] > 0.5
-        avc = round(float(np.median((blocks["deviation_mwh"].abs() / (blocks["deviation_pct"] / 100))[sel])) / 0.25, 3)
+        avc = infer_avc_mw(blocks, entity)
         cmp = rpc.compare_with_rules(acct, entity, rate, avc, blocks)
         res = dsm_rules.block_charges(pd.DataFrame({"actual_mwh": blocks["actual_mwh"], "schedule_mwh": blocks["schedule_mwh"],
                                                     "avc_mw": avc}, index=blocks.index), rate)

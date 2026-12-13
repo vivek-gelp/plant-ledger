@@ -122,6 +122,18 @@ export function inrExact(v: number): string {
   return `${s}₹${Math.round(Math.abs(v)).toLocaleString("en-IN")}`;
 }
 
+// Money with its direction in words (+ = received from the pool, − = paid), so a sign can never be misread.
+export function inrFlow(v: number, exact = false): string {
+  const f = exact ? inrExact : inr;
+  if (Math.abs(v) < 0.5) return "₹0";
+  return `${f(Math.abs(v))} ${v < 0 ? "paid" : "received"}`;
+}
+
+// Plain-language source for the subtitle; internal paths stay out of view.
+export function sourceLabel(source: string): string {
+  return source.startsWith("synthetic") ? "synthetic sample plant" : source;
+}
+
 export function inr(v: number | null | undefined): string {
   if (v == null || Number.isNaN(v)) return "–";
   const a = Math.abs(v), s = v < 0 ? "−" : "";
