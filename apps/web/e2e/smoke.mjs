@@ -50,6 +50,10 @@ if (!(await page.getByText(/stays text-checked/).isVisible())) fail("audit: rule
 if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/audit.png`, fullPage: true });
 const anf = await page.goto(`${base}/audits/NOPE`);
 if (anf.status() !== 404) fail(`missing audit should 404, got ${anf.status()}`);
+for (const path of ["/audits/%E0%A4%A", "/plants/%E0%A4%A"]) {
+  const bad = await page.goto(`${base}${path}`);
+  if (bad.status() !== 404) fail(`malformed address ${path} should 404, got ${bad.status()}`);
+}
 
 const nf = await page.goto(`${base}/plants/NOPE`);
 if (nf.status() !== 404) fail(`missing plant should 404, got ${nf.status()}`);

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 // One public DSM audit: the published weekly account beside our block-by-block recomputation.
 export default async function AuditPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const r = await getAudit(decodeURIComponent(id));
+  const r = await getAudit(decodeURIComponent(id)); // malformed escapes are answered 404 by proxy.ts
   if (!r) notFound();
   const { audit: a, days } = r;
   const gap = (v: number) => `${v < -0.005 ? "−" : ""}₹${Math.abs(v).toFixed(2)}`;
@@ -34,6 +34,8 @@ export default async function AuditPage({ params }: { params: Promise<{ id: stri
       <tbody>{days.map((d) => (<tr key={d.date}><td>{d.date}</td><td className="num">{inrExact(d.account_net_inr)}</td>
         <td className="num">{inrExact(d.engine_net_inr)}</td><td className="num">{gap(d.gap_inr)}</td>
         <td className="num">{d.deviation_mwh.toFixed(3)}</td><td className="num">{d.blocks_beyond_first_band}</td></tr>))}</tbody></table>
+    <p className="note">Day figures are summed from the account&apos;s block-wise data file. The weekly account prints totals in lakh rupees
+      rounded to the rupee, so the days can add up to a few paise more or less than the printed week.</p>
     <p className="note">Source: {a.publisher}, &ldquo;{a.source_title}&rdquo;, found at <a href={a.listing_url}>{a.listing_url}</a>,
       fetched {a.fetched_at?.slice(0, 10)}. The account&apos;s own totals were checked before use.{a.revision_note ? ` ${a.revision_note}` : ""}</p>
     <p className="note">A match is evidence, not a status change: the rule stays text-checked until a person marks it account-matched.

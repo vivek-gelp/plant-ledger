@@ -4,6 +4,7 @@
 The Plant Ledger web app: a list of plants and each plant's morning ledger (rupees lost by cause, daily chart with a table view, repair list, wash plan, curtailment instructions, DSM weeks to query), and public DSM audits (our recomputation beside a regional power committee's published weekly account). Reads results only; never runs models.
 
 Subfolders:
+- `proxy.ts`: answers 404 for addresses with broken percent-escapes, which Next would otherwise answer with 500.
 - `app/`: Next.js pages. `page.tsx` (home), `plants/[id]/` (one plant's ledger), `audits/[id]/` (one public DSM audit), `not-found.tsx`, `layout.tsx`, `globals.css`.
 - `lib/data.ts`: the only place that reads data, from Supabase or from `fixtures/`; pages never query directly.
 - `fixtures/`: bundled sample data for builds without Supabase, plus the SQL that loads the same rows into Supabase. Generated; do not edit by hand.
