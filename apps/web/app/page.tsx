@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { dataSource, getPlants } from "@/lib/data";
+import { dataSource, getAudits, getPlants, inrExact } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const plants = await getPlants();
+  const [plants, audits] = await Promise.all([getPlants(), getAudits()]);
   return (<>
     <p className="muted">Plant Ledger</p>
     <h1>Plants</h1>
@@ -16,7 +16,16 @@ export default async function Home() {
         <td className="num">{p.capacity_ac_mw}</td><td>{p.connection?.toUpperCase()}</td><td>{p.state_code}</td><td>{p.ledger_as_of ?? "no run yet"}</td></tr>))}
       </tbody></table>
     {plants.length === 0 && <p>No plants you can see. Sign-in for customers comes in a later milestone.</p>}
+    <h2>Public DSM audits</h2>
+    <p className="muted">Our recomputation of a generator&apos;s deviation charges beside the regional power committee&apos;s
+      published weekly account, block by block. Built from public accounts only.</p>
+    <table><thead><tr><th>Generator</th><th>Account</th><th>Week</th><th className="num">Official net</th><th className="num">Ours</th><th className="num">Largest block gap</th></tr></thead>
+      <tbody>{audits.map((a) => (<tr key={a.audit_id}>
+        <td><Link href={`/audits/${encodeURIComponent(a.audit_id)}`}>{a.entity}</Link></td><td>{a.rpc}</td>
+        <td>{a.period_start} to {a.period_end}</td><td className="num">{inrExact(a.account_net_inr)}</td>
+        <td className="num">{inrExact(a.engine_net_inr)}</td><td className="num">₹{a.max_block_gap_inr.toFixed(3)}</td></tr>))}
+      </tbody></table>
     <p className="note">Data source: {dataSource === "supabase" ? "Plant Ledger database (Mumbai)" : "bundled sample file"}.
-      The only public plant is a synthetic sample with injected problems; nothing here is a real plant.</p>
+      The only plant listed is a synthetic sample with injected problems. Public DSM audits use real generators&apos; published accounts only.</p>
   </>);
 }

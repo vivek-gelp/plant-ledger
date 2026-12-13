@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-SQL_FILES = [Path(__file__).with_name(n) for n in ("001_plant_ledger.sql", "002_demo_read.sql", "003_lock_customer_id.sql")]
+SQL_FILES = [Path(__file__).with_name(n) for n in ("001_plant_ledger.sql", "002_demo_read.sql", "003_lock_customer_id.sql", "004_public_dsm_audits.sql")]
 @pytest.fixture(scope="module")
 def applied(pg_factory):
     pg = pg_factory()
@@ -94,3 +94,17 @@ def test_customer_id_never_changes_on_an_existing_row(applied):
         r = applied(f"update {t} set customer_id = '00000000-0000-0000-0000-0000000000c2' where {where};", ok=False)
         assert r.returncode != 0 and "customer_id" in r.stderr, t
     applied("update plants set name = 'renamed' where plant_id = 'lock1';")  # other updates still work
+
+
+def test_public_dsm_audits_are_readable_by_anyone_and_writable_by_no_one(applied):
+    applied("insert into public_dsm_audits (audit_id, rpc, entity, period_start, period_end) "
+            "values ('t-audit', 'ERPC', 'X', '2025-11-17', '2025-11-23') on conflict do nothing;"
+            "insert into public_dsm_audit_days (audit_id, date) values ('t-audit', '2025-11-17') on conflict do nothing;")
+    rls = applied("select bool_and(relrowsecurity) from pg_class where relkind = 'r' and relname like 'public_dsm_audit%'").stdout.strip()
+    assert rls == "t"
+    assert applied("set role app_user; select count(*) from public_dsm_audits").stdout.strip() == "1"
+    assert applied("set role app_user; select count(*) from public_dsm_audit_days").stdout.strip() == "1"
+    applied("grant insert on public_dsm_audits to app_user;")  # Supabase grants anon insert; RLS must refuse it
+    r = applied("set role app_user; insert into public_dsm_audits (audit_id, rpc, entity, period_start, period_end) "
+                "values ('x', 'ERPC', 'Y', '2025-11-17', '2025-11-23');", ok=False)
+    assert r.returncode != 0 and "row-level security" in r.stderr

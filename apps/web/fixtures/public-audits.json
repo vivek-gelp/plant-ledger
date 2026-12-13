@@ -1,0 +1,96 @@
+{
+"public_dsm_audits": [
+{
+"audit_id": "erpc-2025-11-17-talcher-solar",
+"rpc": "ERPC",
+"entity": "TALCHER SOLAR",
+"period_start": "2025-11-17",
+"period_end": "2025-11-23",
+"contract_rate_inr_kwh": 9.35,
+"avc_mw": 10.0,
+"rule_ids": [
+"cerc-dsm-2024-solar"
+],
+"account_payable_inr": 272902.0,
+"account_receivable_inr": 59036.0,
+"account_net_inr": -213866.0,
+"engine_payable_inr": 272902.377,
+"engine_receivable_inr": 59035.432,
+"engine_net_inr": -213866.944,
+"max_block_gap_inr": 0.005,
+"blocks": 672,
+"blocks_over_rs1": 0,
+"over_injection_blocks_above_50_05_hz": 5,
+"source_title": "DSM, SRAS, TRAS and SCUC Accounts for the period from 17.11.2025 to 23.11.2025.",
+"publisher": "Eastern Regional Power Committee (ERPC)",
+"listing_url": "https://www.erpc.gov.in/dsm-rras-fras-and-sced-accts?search=17.11.2025",
+"fetched_at": "2026-12-10T15:45:56Z",
+"revision_note": "ERPC letter ERPC/COMMERCIAL/DSM-26/2425 of 13.03.2026 revised this week for DVC, GRIDCO, NR and WR only; TALCHER SOLAR is unchanged (2.72902 / 0.59036 lakh). This file is the original issue of 02.12.2025."
+}
+],
+"public_dsm_audit_days": [
+{
+"audit_id": "erpc-2025-11-17-talcher-solar",
+"date": "2025-11-17",
+"account_net_inr": -12398.13,
+"engine_net_inr": -12398.1,
+"gap_inr": 0.03,
+"deviation_mwh": -1.326,
+"blocks_beyond_first_band": 0
+},
+{
+"audit_id": "erpc-2025-11-17-talcher-solar",
+"date": "2025-11-18",
+"account_net_inr": -34798.41,
+"engine_net_inr": -34798.363,
+"gap_inr": 0.048,
+"deviation_mwh": -3.722,
+"blocks_beyond_first_band": 0
+},
+{
+"audit_id": "erpc-2025-11-17-talcher-solar",
+"date": "2025-11-19",
+"account_net_inr": 235.22,
+"engine_net_inr": 235.152,
+"gap_inr": -0.068,
+"deviation_mwh": 0.025,
+"blocks_beyond_first_band": 0
+},
+{
+"audit_id": "erpc-2025-11-17-talcher-solar",
+"date": "2025-11-20",
+"account_net_inr": 7840.3,
+"engine_net_inr": 7840.162,
+"gap_inr": -0.138,
+"deviation_mwh": 0.839,
+"blocks_beyond_first_band": 1
+},
+{
+"audit_id": "erpc-2025-11-17-talcher-solar",
+"date": "2025-11-21",
+"account_net_inr": -51205.48,
+"engine_net_inr": -51205.509,
+"gap_inr": -0.029,
+"deviation_mwh": -5.456,
+"blocks_beyond_first_band": 5
+},
+{
+"audit_id": "erpc-2025-11-17-talcher-solar",
+"date": "2025-11-22",
+"account_net_inr": -48571.89,
+"engine_net_inr": -48571.894,
+"gap_inr": -0.004,
+"deviation_mwh": -5.187,
+"blocks_beyond_first_band": 4
+},
+{
+"audit_id": "erpc-2025-11-17-talcher-solar",
+"date": "2025-11-23",
+"account_net_inr": -74968.44,
+"engine_net_inr": -74968.394,
+"gap_inr": 0.046,
+"deviation_mwh": -7.776,
+"blocks_beyond_first_band": 13
+}
+]
+}

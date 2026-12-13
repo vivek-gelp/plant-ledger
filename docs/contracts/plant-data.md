@@ -37,7 +37,13 @@ vivek-gelp/renewables-globe, which is the master). Additions on their side, all 
 MCP tools `get_plant(plant_id)` and `find_plants(...)`; unknown numbers are null, never 0; hidden
 countries (Russia today) are never returned. `plant_id` is `'pl_' + sha1(source_id:source_ref)[:12]`.
 Fields are only added within v1; a breaking change becomes plants/v2, served beside v1 for 90 days.
-The API ships in the globe's milestone 4; until then test against the sample in their file.
+Live since 12 Dec 2026 at `https://renewables-globe.vercel.app` (globe PR 10): `GET /v1/plants/{id}`,
+`GET /v1/plants`, `GET /v1/sources` and `POST /mcp` with tools `get_plant`, `find_plants` and `find_sources`.
+List responses also carry `as_of`, `total` and, for `near` searches, `distance_km` per plant. Public,
+read-only, no key. `state_code` follows the ISO 3166-2:IN list of 23 Nov 2023, so Telangana is `IN-TS`,
+Odisha `IN-OD`, Chhattisgarh `IN-CG` and Uttarakhand `IN-UK` (not TG, OR, CT, UT). Plant Ledger stores
+none of the old codes. No Plant Ledger code calls the API yet; the first caller adds its client in
+`data/sources/` with a contract test on a recorded response.
 
 `globe_plant_id` in Plant Ledger's plants table holds the globe's `plant_id`. Nothing in this repo
 writes to the globe's database.

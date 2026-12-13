@@ -5,6 +5,7 @@
 // - Fixture (tests, or no Supabase settings): fixtures/sample.json, the same rows publish-ledger writes.
 import { createClient } from "@supabase/supabase-js";
 import fixture from "../fixtures/sample.json";
+import auditFixture from "../fixtures/public-audits.json";
 
 export type Plant = { plant_id: string; name: string; capacity_ac_mw: number; connection: string;
   state_code: string; source: string; as_of: string; ledger_as_of?: string | null };
@@ -78,6 +79,47 @@ export async function getLedger(plantId: string): Promise<Ledger | null> {
     one<Run[]>(db.from("runs").select("as_of,log").eq("plant_id", plantId).order("as_of", { ascending: false }).limit(1), "runs"),
   ]);
   return { plant: plants[0], days, repairs: latest(repairs), washes: latest(washes), claims, recon, run: runs[0] ?? null };
+}
+
+// Public DSM audits: our recomputation beside a regional power committee's published weekly
+// account (data/schema/004, services/jobs/public-dsm-audit). Public statutory data, readable by anyone.
+export type Audit = { audit_id: string; rpc: string; entity: string; period_start: string; period_end: string;
+  contract_rate_inr_kwh: number; avc_mw: number; rule_ids: string[];
+  account_payable_inr: number; account_receivable_inr: number; account_net_inr: number;
+  engine_payable_inr: number; engine_receivable_inr: number; engine_net_inr: number;
+  blocks: number; blocks_over_rs1: number; max_block_gap_inr: number; over_injection_blocks_above_50_05_hz: number;
+  source_title: string; publisher: string; listing_url: string; fetched_at: string; revision_note: string | null };
+export type AuditDay = { date: string; account_net_inr: number; engine_net_inr: number; gap_inr: number;
+  deviation_mwh: number; blocks_beyond_first_band: number };
+
+const A = auditFixture as unknown as { public_dsm_audits: Audit[]; public_dsm_audit_days: (AuditDay & { audit_id: string })[] };
+
+export async function getAudits(): Promise<Audit[]> {
+  if (dataSource === "fixture") return A.public_dsm_audits;
+  const db = createClient(url!, key!, { auth: { persistSession: false } });
+  const { data, error } = await db.from("public_dsm_audits").select("*").order("period_start", { ascending: false });
+  if (error) throw new Error(`public audits: ${error.message}`);
+  return data as Audit[];
+}
+
+export async function getAudit(id: string): Promise<{ audit: Audit; days: AuditDay[] } | null> {
+  if (dataSource === "fixture") {
+    const audit = A.public_dsm_audits.find((a) => a.audit_id === id);
+    return audit ? { audit, days: A.public_dsm_audit_days.filter((d) => d.audit_id === id) } : null;
+  }
+  const db = createClient(url!, key!, { auth: { persistSession: false } });
+  const a = await db.from("public_dsm_audits").select("*").eq("audit_id", id);
+  if (a.error) throw new Error(`public audit: ${a.error.message}`);
+  if (!a.data?.length) return null;
+  const d = await db.from("public_dsm_audit_days").select("*").eq("audit_id", id).order("date");
+  if (d.error) throw new Error(`public audit days: ${d.error.message}`);
+  return { audit: a.data[0] as Audit, days: d.data as AuditDay[] };
+}
+
+// Exact rupees in the Indian grouping (₹2,13,866), for audits where the match to the rupee is the point.
+export function inrExact(v: number): string {
+  const s = v < 0 ? "−" : "";
+  return `${s}₹${Math.round(Math.abs(v)).toLocaleString("en-IN")}`;
 }
 
 export function inr(v: number | null | undefined): string {
